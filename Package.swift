@@ -20,5 +20,6 @@ let package = Package(
         .executableTarget(name: "fanctl", dependencies: ["FanCore"]),
         .executableTarget(name: "FansCtrlApp", dependencies: ["FanCore"]),
         .testTarget(name: "FanCoreTests", dependencies: ["FanCore"]),
+        .testTarget(name: "FansCtrlAppTests", dependencies: ["FansCtrlApp"]),
     ]
 )
