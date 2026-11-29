@@ -2,12 +2,12 @@ import FanCore
 import Foundation
 import os
 
-let log = Logger(subsystem: "com.fansctrl.daemon", category: "control")
+let log = Logger(subsystem: "com.macsteward.daemon", category: "control")
 
 /// 风扇控制守护进程的核心。
 /// 所有可变状态只在 `queue` 上读写（IPC、定时器、电源事件都会切到这个队列），因此标记为 unchecked Sendable。
 final class Daemon: @unchecked Sendable {
-    let queue = DispatchQueue(label: "com.fansctrl.control", qos: .utility)
+    let queue = DispatchQueue(label: "com.macsteward.control", qos: .utility)
     private let hw: FanHardware?
     private let dryRun: Bool
     private let configPath: String

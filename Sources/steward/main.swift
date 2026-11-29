@@ -51,7 +51,7 @@ func probe() {
     for (spec, r) in zip(hw.fans, hw.readFans()) {
         print("风扇 \(spec.index)     \(fmt(r.actualRPM, " RPM"))  范围 \(Int(spec.minRPM))–\(Int(spec.maxRPM))  手动=\(r.manual.map(String.init) ?? "?")")
     }
-    print(hw.canControl ? "结论       支持手动控制（写入需 root，可用 sudo fanctl selftest 验证）" : "结论       本机无法手动控制风扇")
+    print(hw.canControl ? "结论       支持手动控制（写入需 root，可用 sudo steward selftest 验证）" : "结论       本机无法手动控制风扇")
 }
 
 /// 实测写入能力：短暂把风扇设到中低转速，观察实际转速是否跟随，随后无论成败都恢复自动。
@@ -94,13 +94,13 @@ func selftest() {
 
 let usage = """
 用法：
-  fanctl status                 查看当前状态
-  fanctl set <档位>             切换档位：\(FanProfile.allCases.map(\.rawValue).joined(separator: " | "))
-  fanctl quiet-first on|off     智能档的静音优先（图书馆/课堂）
-  fanctl suppress [off]         强力压制 60 秒：风扇瞬间降到最低转速（请立刻关闭高负载软件）
-  fanctl watch                  每 2 秒刷新状态
-  fanctl probe                  只读检测本机风扇与传感器（无需守护进程）
-  sudo fanctl selftest          实测本机是否接受手动转速（需先停用守护进程控制）
+  steward status                查看当前状态
+  steward set <档位>            切换档位：\(FanProfile.allCases.map(\.rawValue).joined(separator: " | "))
+  steward quiet-first on|off    智能档的静音优先（图书馆/课堂）
+  steward suppress [off]        强力压制 60 秒：风扇瞬间降到最低转速（请立刻关闭高负载软件）
+  steward watch                 每 2 秒刷新状态
+  steward probe                 只读检测本机风扇与传感器（无需守护进程）
+  sudo steward selftest         实测本机是否接受手动转速（需先停用守护进程控制）
 """
 
 let argv = Array(CommandLine.arguments.dropFirst())

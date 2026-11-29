@@ -76,7 +76,7 @@ public enum ProcessProtection: Equatable, Sendable {
         switch self {
         case .system: return String(localized: "系统组件")
         case .critical: return String(localized: "系统关键进程")
-        case .selfApp: return String(localized: "FansCtrl 自身")
+        case .selfApp: return String(localized: "MacSteward 自身")
         }
     }
 }

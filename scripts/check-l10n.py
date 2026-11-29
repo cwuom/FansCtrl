@@ -17,9 +17,9 @@ import sys
 import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-# fanctld 里只有发给 App 的固定提示用了 String(localized:)，命令行报错不提取
-MODULES = ("Sources/FansCtrlApp/", "Sources/FanCore/", "Sources/fanctld/")
-STRICT = "Sources/FansCtrlApp/"
+# stewardd 里只有发给 App 的固定提示用了 String(localized:)，命令行报错不提取
+MODULES = ("Sources/MacStewardApp/", "Sources/FanCore/", "Sources/stewardd/")
+STRICT = "Sources/MacStewardApp/"
 HAN = re.compile(r"[一-鿿]")
 LITERAL = re.compile(r'"(?:[^"\\]|\\.)*"')
 

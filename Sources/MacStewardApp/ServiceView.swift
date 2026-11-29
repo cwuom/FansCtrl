@@ -8,7 +8,7 @@ struct ServiceView: View {
     @State private var confirmUninstall = false
     @State private var language = LanguagePreference.standard.selected
 
-    private static let selftestCommand = "sudo fanctl set system && sudo fanctl selftest"
+    private static let selftestCommand = "sudo steward set system && sudo steward selftest"
 
     var body: some View {
         Form {
@@ -16,7 +16,7 @@ struct ServiceView: View {
                 Toggle("登录时打开", isOn: Binding(get: { model.launchAtLogin }, set: { model.setLaunchAtLogin($0) }))
                 Toggle("启动时显示主窗口", isOn: $showWindowOnLaunch)
                 LanguagePicker(language: $language, model: model)
-                Text("关闭主窗口后 FansCtrl 会继续在菜单栏运行，风扇控制由后台服务负责，与 App 是否打开无关。")
+                Text("关闭主窗口后 MacSteward 会继续在菜单栏运行，风扇控制由后台服务负责，与 App 是否打开无关。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -110,7 +110,7 @@ private struct LanguagePicker: View {
         }
         if needsRelaunch {
             HStack(spacing: 10) {
-                Label("重新打开 FansCtrl 后生效", systemImage: "arrow.clockwise.circle")
+                Label("重新打开 MacSteward 后生效", systemImage: "arrow.clockwise.circle")
                     .font(.caption)
                     .foregroundStyle(.orange)
                 Spacer()
@@ -124,41 +124,5 @@ private struct LanguagePicker: View {
                 }
             }
         }
-    }
-}
-
-struct AboutView: View {
-    private var version: String {
-        let info = Bundle.main.infoDictionary
-        let short = info?["CFBundleShortVersionString"] as? String ?? "dev"
-        let build = info?["CFBundleVersion"] as? String ?? "0"
-        return "\(short) (\(build))"
-    }
-
-    var body: some View {
-        VStack(spacing: 18) {
-            Image(nsImage: NSApplication.shared.applicationIconImage)
-                .resizable()
-                .frame(width: 128, height: 128)
-                .accessibilityHidden(true)
-            VStack(spacing: 4) {
-                Text("FansCtrl").font(.largeTitle.weight(.semibold))
-                Text("版本 \(version)").foregroundStyle(.secondary)
-            }
-            Text("为不同场景调节 Mac 风扇：在图书馆保持安静，在高负载时提前散热。支持 Apple Silicon 与 Intel Mac。")
-                .multilineTextAlignment(.center)
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: 460)
-            VStack(alignment: .leading, spacing: 8) {
-                Label("后台服务只接受档位切换命令，不开放任意硬件写入", systemImage: "lock.shield")
-                Label("过热、传感器异常、睡眠与退出时自动交还系统控制", systemImage: "arrow.uturn.backward.circle")
-                Label("系统默认档零后台开销，其余档位每 2 秒采样一次", systemImage: "leaf")
-            }
-            .font(.callout)
-            .padding(20)
-            .glassCard()
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.top, 20)
     }
 }

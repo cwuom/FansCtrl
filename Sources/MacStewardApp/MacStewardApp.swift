@@ -7,13 +7,20 @@ enum AppPreferences {
 }
 
 @main
-struct FansCtrlApp: App {
+struct MacStewardApp: App {
     @State private var model = StatusModel()
     @State private var resources = ResourceMonitor()
     @AppStorage(AppPreferences.showWindowOnLaunch) private var showWindowOnLaunch = true
 
+    init() {
+        // 系统在进程启动时就按偏好选定了界面语言，迁移过来的语言要下次打开才生效，设置页会提示重新打开
+        if let domain = Bundle.main.bundleIdentifier {
+            LegacyFansCtrl.migratePreferences(defaults: .standard, domain: domain)
+        }
+    }
+
     var body: some Scene {
-        Window("FansCtrl", id: MainWindow.id) {
+        Window("MacSteward", id: MainWindow.id) {
             MainWindow(model: model, resources: resources)
         }
         .defaultSize(width: 920, height: 680)
@@ -32,7 +39,7 @@ struct FansCtrlApp: App {
                     Text("\(left)s").monospacedDigit()
                 }
             }
-            .accessibilityLabel(model.suppressCountdown.map { "FansCtrl 强力压制中，剩余 \($0) 秒" } ?? "FansCtrl 风扇控制")
+            .accessibilityLabel(model.suppressCountdown.map { "MacSteward 强力压制中，剩余 \($0) 秒" } ?? "MacSteward 风扇控制")
             .task { await model.refresh() }
         }
         .menuBarExtraStyle(.window)

@@ -2,12 +2,12 @@
 import PackageDescription
 
 let package = Package(
-    name: "FansCtrl",
+    name: "MacSteward",
     platforms: [.macOS(.v15)],
     products: [
-        .executable(name: "fanctld", targets: ["fanctld"]),
-        .executable(name: "fanctl", targets: ["fanctl"]),
-        .executable(name: "FansCtrlApp", targets: ["FansCtrlApp"]),
+        .executable(name: "stewardd", targets: ["stewardd"]),
+        .executable(name: "steward", targets: ["steward"]),
+        .executable(name: "MacStewardApp", targets: ["MacStewardApp"]),
     ],
     targets: [
         .target(name: "CSMC", linkerSettings: [.linkedFramework("IOKit")]),
@@ -16,10 +16,10 @@ let package = Package(
             dependencies: ["CSMC"],
             linkerSettings: [.linkedFramework("IOKit"), .linkedFramework("SystemConfiguration")]
         ),
-        .executableTarget(name: "fanctld", dependencies: ["FanCore"]),
-        .executableTarget(name: "fanctl", dependencies: ["FanCore"]),
-        .executableTarget(name: "FansCtrlApp", dependencies: ["FanCore"]),
+        .executableTarget(name: "stewardd", dependencies: ["FanCore"]),
+        .executableTarget(name: "steward", dependencies: ["FanCore"]),
+        .executableTarget(name: "MacStewardApp", dependencies: ["FanCore"]),
         .testTarget(name: "FanCoreTests", dependencies: ["FanCore"]),
-        .testTarget(name: "FansCtrlAppTests", dependencies: ["FansCtrlApp"]),
+        .testTarget(name: "MacStewardAppTests", dependencies: ["MacStewardApp"]),
     ]
 )

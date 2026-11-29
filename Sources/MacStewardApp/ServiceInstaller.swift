@@ -7,7 +7,7 @@ enum ServiceInstallerError: Error, CustomStringConvertible {
 
     var description: String {
         switch self {
-        case .scriptMissing(let n): return String(localized: "找不到 \(n).sh，请使用打包好的 FansCtrl.app")
+        case .scriptMissing(let n): return String(localized: "找不到 \(n).sh，请使用打包好的 MacSteward.app")
         case .failed(let m): return String(localized: "执行失败：\(m)")
         case .cancelled: return String(localized: "已取消授权")
         }

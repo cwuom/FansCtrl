@@ -33,7 +33,7 @@ struct LanguagePreference {
     var available: [String] = ["en", "zh-Hans"]
 
     static var standard: LanguagePreference {
-        LanguagePreference(defaults: .standard, domain: Bundle.main.bundleIdentifier ?? "com.fansctrl.app",
+        LanguagePreference(defaults: .standard, domain: Bundle.main.bundleIdentifier ?? "com.macsteward.app",
                            available: Bundle.main.localizations.filter { $0 != "Base" })
     }
 

@@ -115,7 +115,7 @@ private let chromeApp = AppContext(pid: 10, name: "Google Chrome", bundleID: "co
 
     @Test func selfIsProtected() throws {
         var a = ProcessAnalyzer()
-        let g = update(&a, [proc(selfPID, "/Applications/FansCtrl.app/Contents/MacOS/FansCtrl", mem: 6 * GB)], apps: [], now: 0)
+        let g = update(&a, [proc(selfPID, "/Applications/MacSteward.app/Contents/MacOS/MacSteward", mem: 6 * GB)], apps: [], now: 0)
         #expect(try #require(g.first).protection == .selfApp)
     }
 

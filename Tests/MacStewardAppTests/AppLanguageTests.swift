@@ -1,10 +1,10 @@
 import Foundation
 import Testing
-@testable import FansCtrlApp
+@testable import MacStewardApp
 
 @Suite(.serialized) struct AppLanguageTests {
     private func makePreference() -> (LanguagePreference, cleanup: () -> Void) {
-        let suite = "fansctrl.tests.language.\(UUID().uuidString)"
+        let suite = "macsteward.tests.language.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!
         return (LanguagePreference(defaults: defaults, domain: suite), { defaults.removePersistentDomain(forName: suite) })
     }

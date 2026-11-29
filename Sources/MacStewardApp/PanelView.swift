@@ -42,7 +42,7 @@ struct PanelView: View {
                 .symbolEffect(.rotate, isActive: (model.status?.fans.first?.actualRPM ?? 0) > 0)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
-                Text("FansCtrl").font(.headline)
+                Text("MacSteward").font(.headline)
                 Text(model.status?.model ?? String(localized: "风扇控制")).font(.caption).foregroundStyle(.secondary)
             }
             Spacer()

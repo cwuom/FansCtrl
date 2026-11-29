@@ -1,7 +1,7 @@
 import Foundation
 
 public enum IPC {
-    public static let defaultSocketPath = "/var/run/com.fansctrl.daemon.sock"
+    public static let defaultSocketPath = "/var/run/com.macsteward.daemon.sock"
     public static let maxMessageBytes = 16 * 1024
     /// 每次新增命令或状态字段都要递增，App 据此判断后台服务是否需要更新。
     /// 1：初版；2：强力压制（suppress 命令与 suppress* 状态字段）
@@ -9,7 +9,7 @@ public enum IPC {
 
     /// 允许用环境变量指向开发态（非 root dry-run）守护进程。
     public static var socketPath: String {
-        ProcessInfo.processInfo.environment["FANSCTRL_SOCKET"] ?? defaultSocketPath
+        ProcessInfo.processInfo.environment["MACSTEWARD_SOCKET"] ?? defaultSocketPath
     }
 }
 

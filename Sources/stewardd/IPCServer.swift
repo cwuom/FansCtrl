@@ -8,7 +8,7 @@ final class IPCServer: @unchecked Sendable {
     private let path: String
     private let authorize: @Sendable (uid_t) -> Bool
     private let handler: @Sendable (IPCCommand) -> IPCResponse
-    private let ioQueue = DispatchQueue(label: "com.fansctrl.ipc", qos: .utility)
+    private let ioQueue = DispatchQueue(label: "com.macsteward.ipc", qos: .utility)
     private var listenFD: Int32 = -1
     private var source: DispatchSourceRead?
 

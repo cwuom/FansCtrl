@@ -9,7 +9,7 @@ public struct DaemonConfig: Codable, Equatable, Sendable {
         self.quietFirst = quietFirst
     }
 
-    public static let defaultPath = "/Library/Application Support/FansCtrl/config.json"
+    public static let defaultPath = "/Library/Application Support/MacSteward/config.json"
 
     /// 配置损坏或缺失时回落到默认值，绝不因配置问题让守护进程起不来。
     public static func load(from path: String) -> DaemonConfig {

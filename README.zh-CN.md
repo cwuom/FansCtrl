@@ -1,16 +1,16 @@
 <p align="center">
-  <img src="docs/icon.png" width="128" height="128" alt="FansCtrl 图标">
+  <img src="docs/icon.png" width="128" height="128" alt="MacSteward 图标">
 </p>
 
-<h1 align="center">FansCtrl</h1>
+<h1 align="center">MacSteward</h1>
 
-<p align="center">按场景调节 Mac 风扇：图书馆里保持安静，高负载时提前散热。</p>
+<p align="center">按场景调节 Mac 风扇，顺带照看内存、进程、端口和本地服务。</p>
 
 <p align="center"><a href="README.md">English</a> | 简体中文</p>
 
-FansCtrl 用来控制 Apple Silicon 和 Intel Mac 的风扇。有主窗口（概览、温度和转速曲线、档位、设置）和菜单栏面板两个入口。界面用的是原生 SwiftUI，macOS 26 及以上用 Liquid Glass，macOS 15 上换成普通的 Material 材质。
+MacSteward 用来控制 Apple Silicon 和 Intel Mac 的风扇：图书馆里保持安静，高负载时提前散热。对常年不关机的 Mac，它也会留意慢慢堆起来的东西，比如内存、退出后残留的进程和忘了关的开发服务器。有主窗口（概览、资源、端口与服务、档位、设置）和菜单栏面板两个入口。界面用的是原生 SwiftUI，macOS 26 及以上用 Liquid Glass，macOS 15 上换成普通的 Material 材质。
 
-界面有英文和简体中文，默认跟随系统语言。想单独给 FansCtrl 换语言，在 App 的“设置 → 通用 → 界面语言”里选，然后点“立即重新打开”。这和“系统设置 → 通用 → 语言与地区 → 应用程序”是同一个设置，改哪边都行。
+界面有英文和简体中文，默认跟随系统语言。想单独给 MacSteward 换语言，在 App 的“设置 → 通用 → 界面语言”里选，然后点“立即重新打开”。这和“系统设置 → 通用 → 语言与地区 → 应用程序”是同一个设置，改哪边都行。
 
 - 需要 macOS 15 或更高版本。
 - 在 MacBook Pro M5（Mac17,2）上实际跑过：可以手动接管风扇，全速档测到 6574 RPM。
@@ -46,8 +46,8 @@ FansCtrl 用来控制 Apple Silicon 和 Intel Mac 的风扇。有主窗口（概
 - 睡眠前会自动结束。
 
 ```bash
-fanctl suppress        # 开启
-fanctl suppress off    # 提前结束
+steward suppress       # 开启
+steward suppress off   # 提前结束
 ```
 
 ## 资源与端口
@@ -82,38 +82,46 @@ fanctl suppress off    # 提前结束
 
 ## 安装
 
-在 Releases 下载 `FansCtrl-x.y.z.dmg`，把 FansCtrl 拖进“应用程序”再打开。第一次打开会提示安装后台服务，点了之后系统会要管理员密码。
+在 Releases 下载 `MacSteward-x.y.z.dmg`，把 MacSteward 拖进“应用程序”再打开。第一次打开会提示安装后台服务，点了之后系统会要管理员密码。
 
 App 是 ad-hoc 签名，没有经过 Apple 公证。第一次打开如果被 Gatekeeper 拦下，去“系统设置 → 隐私与安全性”里点“仍要打开”。
 
 也可以手动装后台服务：
 
 ```bash
-sudo build/FansCtrl.app/Contents/Resources/install.sh
+sudo build/MacSteward.app/Contents/Resources/install.sh
 ```
 
-会装这几个文件：`/Library/PrivilegedHelperTools/com.fansctrl.daemon`、`/Library/LaunchDaemons/com.fansctrl.daemon.plist`、`/usr/local/bin/fanctl`。卸载：
+会装这几个文件：`/Library/PrivilegedHelperTools/com.macsteward.daemon`、`/Library/LaunchDaemons/com.macsteward.daemon.plist`、`/usr/local/bin/steward`。卸载：
 
 ```bash
-sudo build/FansCtrl.app/Contents/Resources/uninstall.sh
+sudo build/MacSteward.app/Contents/Resources/uninstall.sh
 ```
 
-关掉主窗口后 FansCtrl 会留在菜单栏，Dock 图标也一起隐藏。风扇由后台服务控制，跟 App 开没开着没关系。
+关掉主窗口后 MacSteward 会留在菜单栏，Dock 图标也一起隐藏。风扇由后台服务控制，跟 App 开没开着没关系。
+
+### 从 FansCtrl 升级
+
+MacSteward 在 1.4.0 及以前叫 FansCtrl。改名后 App 的 bundle ID 变了，后台服务的 label、socket 和配置路径也都换了，新旧两边互相连不上。
+
+1. 装好 MacSteward 后打开，它会发现旧服务并提示替换。替换时会停掉 `com.fansctrl.daemon`（退出前会把风扇交还系统），把档位设置搬过来，再删掉旧的 helper、`/usr/local/bin/fanctl` 和旧日志。
+2. 界面语言等 App 设置会在第一次打开时搬过来。语言要重新打开 App 后才生效。
+3. 把“应用程序”里的 `FansCtrl.app` 删掉。之前开了“登录时打开”的话，在 MacSteward 里再开一次。
 
 ## 命令行
 
 ```bash
-fanctl status            # 当前状态
-fanctl set library       # system | library | quiet | balanced | performance | max | smart
-fanctl quiet-first on    # 智能档静音优先
-fanctl watch             # 每 2 秒刷新
-fanctl probe             # 只读检测本机风扇和传感器，不需要守护进程
+steward status           # 当前状态
+steward set library      # system | library | quiet | balanced | performance | max | smart
+steward quiet-first on   # 智能档静音优先
+steward watch            # 每 2 秒刷新
+steward probe            # 只读检测本机风扇和传感器，不需要守护进程
 ```
 
-想确认本机固件接不接受手动转速，先 `fanctl set system` 或者卸载服务，免得两边同时写 SMC，然后：
+想确认本机固件接不接受手动转速，先 `steward set system` 或者卸载服务，免得两边同时写 SMC，然后：
 
 ```bash
-sudo fanctl selftest
+sudo steward selftest
 ```
 
 ## 从源码构建
@@ -141,11 +149,11 @@ swift scripts/make-icon.swift build/icon && iconutil -c icns build/icon/AppIcon.
 不写 SMC、不用 root 的调试方式（socket 路径要短于 104 字节）：
 
 ```bash
-.build/debug/fanctld --dry-run --socket .build/dev.sock --config .build/dev-config.json
+.build/debug/stewardd --dry-run --socket .build/dev.sock --config .build/dev-config.json
 ```
 
 ```bash
-FANSCTRL_SOCKET=.build/dev.sock .build/debug/fanctl status
+MACSTEWARD_SOCKET=.build/dev.sock .build/debug/steward status
 ```
 
 dry-run 输出里，“下发”列是守护进程打算写入的转速，“SMC目标”是系统当前实际用的目标转速。
@@ -153,14 +161,14 @@ dry-run 输出里，“下发”列是守护进程打算写入的转速，“SMC
 ### 目录结构
 
 ```
-Sources/CSMC        AppleSMC 用户态客户端（C，保证 80 字节结构布局）
-Sources/FanCore     SMC 编解码、机型探测、档位策略、控制器、智能选档、IPC 协议，
-                    进程分析与分类、端口扫描、Web 服务探测
-Sources/fanctld     root 守护进程：控制循环、socket 服务、睡眠和信号处理
-Sources/fanctl      命令行工具
-Sources/FansCtrlApp 主窗口和菜单栏面板（SwiftUI、Swift Charts、Liquid Glass）
-Support/            Info.plist、App 图标、安装/卸载脚本
-scripts/            构建 App 和 DMG、生成图标
+Sources/CSMC           AppleSMC 用户态客户端（C，保证 80 字节结构布局）
+Sources/FanCore        SMC 编解码、机型探测、档位策略、控制器、智能选档、IPC 协议，
+                       进程分析与分类、端口扫描、Web 服务探测
+Sources/stewardd       root 守护进程：控制循环、socket 服务、睡眠和信号处理
+Sources/steward        命令行工具
+Sources/MacStewardApp  主窗口和菜单栏面板（SwiftUI、Swift Charts、Liquid Glass）
+Support/               Info.plist、App 图标、安装/卸载脚本
+scripts/               构建 App 和 DMG、生成图标
 ```
 
 ### 机型适配
@@ -170,7 +178,7 @@ scripts/            构建 App 和 DMG、生成图标
 
 ## 免责声明
 
-FansCtrl 直接通过 SMC 控制风扇。虽然做了几层保护（转速限幅、过热放开封顶、紧急满速、出错时交还系统），改动散热行为还是有风险，请自己权衡后再用。
+MacSteward 直接通过 SMC 控制风扇。虽然做了几层保护（转速限幅、过热放开封顶、紧急满速、出错时交还系统），改动散热行为还是有风险，请自己权衡后再用。
 
 ## 许可证
 

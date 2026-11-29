@@ -1,7 +1,7 @@
 import FanCore
 import Foundation
 import Testing
-@testable import FansCtrlApp
+@testable import MacStewardApp
 
 @Suite struct PortRowTests {
     private func row(port: UInt16 = 5432, kind: ProcessKind = .database, web: WebServiceInfo? = nil,

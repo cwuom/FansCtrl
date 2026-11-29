@@ -6,7 +6,7 @@ import Testing
 @Suite(.timeLimit(.minutes(1))) struct DaemonMessageTests {
     static let english: Bundle = {
         let repo = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let dir = FileManager.default.temporaryDirectory.appending(path: "fansctrl-l10n-\(UUID().uuidString)")
+        let dir = FileManager.default.temporaryDirectory.appending(path: "macsteward-l10n-\(UUID().uuidString)")
         try! FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         try! FileManager.default.copyItem(at: repo.appending(path: "Support/en.lproj"), to: dir.appending(path: "en.lproj"))
         return Bundle(url: dir)!

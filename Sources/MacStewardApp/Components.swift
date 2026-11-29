@@ -207,12 +207,20 @@ struct ServiceMissingView: View {
                 .font(.system(size: 36))
                 .foregroundStyle(.secondary)
                 .accessibilityHidden(true)
-            Text("后台服务未安装").font(.headline)
-            Text("调节风扇需要一个以管理员权限运行的小型后台服务。安装时会弹出系统授权窗口；卸载后风扇立即交还系统。")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-            Button("安装后台服务…") { model.installService() }
+            if model.legacyServiceInstalled {
+                Text("需要替换旧版后台服务").font(.headline)
+                Text("检测到 FansCtrl 留下的后台服务。MacSteward 要换上自己的服务才能控制风扇，原来的档位设置会保留。替换时会弹出系统授权窗口。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            } else {
+                Text("后台服务未安装").font(.headline)
+                Text("调节风扇需要一个以管理员权限运行的小型后台服务。安装时会弹出系统授权窗口；卸载后风扇立即交还系统。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            }
+            Button(model.legacyServiceInstalled ? "替换后台服务…" : "安装后台服务…") { model.installService() }
                 .glassButtonStyle(prominent: true)
                 .controlSize(.large)
         }

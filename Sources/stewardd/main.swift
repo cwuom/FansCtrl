@@ -2,7 +2,7 @@ import Darwin
 import FanCore
 import Foundation
 
-// 用法：fanctld [--dry-run] [--socket PATH] [--config PATH]
+// 用法：stewardd [--dry-run] [--socket PATH] [--config PATH]
 // --dry-run 只读不写 SMC，可用普通用户身份调试控制逻辑。
 //
 // 入口逻辑放在非隔离的类型里：main.swift 顶层代码默认隶属 MainActor，
@@ -23,7 +23,7 @@ enum DaemonMain {
             default: die("未知参数: \(a)", code: 64)
             }
         }
-        if !dryRun && geteuid() != 0 { die("fanctld 需要 root 权限写入 SMC；调试请加 --dry-run", code: 77) }
+        if !dryRun && geteuid() != 0 { die("stewardd 需要 root 权限写入 SMC；调试请加 --dry-run", code: 77) }
 
         let daemon = Daemon(dryRun: dryRun, configPath: configPath)
         let ownerUID = getuid()
@@ -46,11 +46,11 @@ enum DaemonMain {
         }
 
         let power = PowerEvents(onSleep: { daemon.willSleep() }, onWake: { daemon.didWake() })
-        if !power.start(queue: DispatchQueue(label: "com.fansctrl.power")) {
+        if !power.start(queue: DispatchQueue(label: "com.macsteward.power")) {
             log.error("power notifications unavailable")
         }
 
-        let signalQueue = DispatchQueue(label: "com.fansctrl.signal")
+        let signalQueue = DispatchQueue(label: "com.macsteward.signal")
         var sources: [AnyObject] = [daemon, server, power]
         for sig in [SIGTERM, SIGINT, SIGHUP] {
             signal(sig, SIG_IGN)

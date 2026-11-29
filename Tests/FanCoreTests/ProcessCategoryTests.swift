@@ -62,7 +62,7 @@ import Testing
         #expect(kind("Dev", bundleID: "x.dev", isApp: true, appCategory: "public.app-category.developer-tools") == .devUtility)
         #expect(kind("Thing", bundleID: "x.thing", isApp: true) == .app)
         #expect(kind("Finder", protection: .critical) == .systemComponent)
-        #expect(kind("FansCtrl", protection: .selfApp) == .menuBarTool)
+        #expect(kind("MacSteward", protection: .selfApp) == .menuBarTool)
         #expect(kind("cfprefsd", path: "/usr/sbin/cfprefsd", protection: .system, launchd: true) == .systemComponent)
         #expect(kind("Helper", bundlePath: "/Applications/Cursor.app") == .editor, "主程序已退出的辅助进程按包名识别")
     }

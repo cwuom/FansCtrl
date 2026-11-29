@@ -1,6 +1,6 @@
 import AppKit
 import Testing
-@testable import FansCtrlApp
+@testable import MacStewardApp
 
 @MainActor
 @Suite struct WindowHeightFitterTests {

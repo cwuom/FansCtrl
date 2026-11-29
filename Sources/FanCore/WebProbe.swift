@@ -90,7 +90,7 @@ public enum WebProbe {
         guard let url = URL(string: "\(scheme)://\(host):\(port)/") else { return .noResponse }
         var request = URLRequest(url: url)
         request.setValue("text/html,*/*;q=0.8", forHTTPHeaderField: "Accept")
-        request.setValue("FansCtrl-PortProbe", forHTTPHeaderField: "User-Agent")
+        request.setValue("MacSteward-PortProbe", forHTTPHeaderField: "User-Agent")
         do {
             let (bytes, response) = try await session.bytes(for: request)
             guard let http = response as? HTTPURLResponse else { return .protocolMismatch }

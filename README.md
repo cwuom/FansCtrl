@@ -1,16 +1,16 @@
 <p align="center">
-  <img src="docs/icon.png" width="128" height="128" alt="FansCtrl icon">
+  <img src="docs/icon.png" width="128" height="128" alt="MacSteward icon">
 </p>
 
-<h1 align="center">FansCtrl</h1>
+<h1 align="center">MacSteward</h1>
 
-<p align="center">Mac fan control by situation: quiet in the library, early cooling under heavy load.</p>
+<p align="center">Situational fan control for your Mac, plus a watch on memory, processes, ports and local services.</p>
 
 <p align="center">English | <a href="README.zh-CN.md">简体中文</a></p>
 
-FansCtrl controls the fans on Apple Silicon and Intel Macs. You get a main window (overview, temperature and RPM charts, profiles, settings) and a menu bar panel. The UI is built with stock SwiftUI and uses Liquid Glass on macOS 26 and later; on macOS 15 it falls back to the regular materials.
+MacSteward controls the fans on Apple Silicon and Intel Macs: quiet in the library, early cooling under heavy load. It also keeps an eye on the things that pile up on a Mac that stays on for days, such as memory, leftover processes and forgotten dev servers. You get a main window (overview, resources, ports and services, profiles, settings) and a menu bar panel. The UI is built with stock SwiftUI and uses Liquid Glass on macOS 26 and later; on macOS 15 it falls back to the regular materials.
 
-The interface comes in English and Simplified Chinese and follows your system language by default. To pick one for FansCtrl only, use Settings → General → Language in the app and click Reopen Now. It's the same setting as System Settings → General → Language & Region → Applications, so changing either one works.
+The interface comes in English and Simplified Chinese and follows your system language by default. To pick one for MacSteward only, use Settings → General → Language in the app and click Reopen Now. It's the same setting as System Settings → General → Language & Region → Applications, so changing either one works.
 
 - Requires macOS 15 or later.
 - Tested on a MacBook Pro M5 (Mac17,2). Manual fan control works there, and the Max profile measured 6574 RPM.
@@ -23,7 +23,7 @@ Fan speeds are expressed as a fraction of each fan's min-to-max RPM range, so th
 | Profile | Behavior | Good for |
 | --- | --- | --- |
 | System | Doesn't touch the fans | Apple's stock behavior |
-| Library | Cap at 0.12 (about 2830 RPM on a 14" M5). macOS runs the fans as usual until it wants to go faster than the cap; then FansCtrl takes over and holds them there | Libraries, study rooms, meetings |
+| Library | Cap at 0.12 (about 2830 RPM on a 14" M5). macOS runs the fans as usual until it wants to go faster than the cap; then MacSteward takes over and holds them there | Libraries, study rooms, meetings |
 | Quiet | Cap at 0.30 | Dorm rooms, offices |
 | Balanced | Follows a curve above 60°C and starts cooling earlier than macOS does | Everyday use |
 | Performance | Ramps up from 50°C to cut down on throttling | Rendering, compiling, games |
@@ -46,8 +46,8 @@ For when the fans suddenly get loud, say you started a build in the library. Sup
 - It ends automatically before sleep.
 
 ```bash
-fanctl suppress        # start
-fanctl suppress off    # stop early
+steward suppress       # start
+steward suppress off   # stop early
 ```
 
 ## Resources and ports
@@ -61,13 +61,13 @@ These are for Macs that stay on for days.
 - Port lookup: type a port number to see who is using it. If it's taken, you get the nearest free port.
 - Dev servers that have been running for more than a day are highlighted, since they're often forgotten.
 
-For your own processes you also get the command line and working directory, and you can end them. FansCtrl checks that the PID still belongs to the same process before ending it. Processes owned by root or other users come from `netstat` and show only the name and PID.
+For your own processes you also get the command line and working directory, and you can end them. MacSteward checks that the PID still belongs to the same process before ending it. Processes owned by root or other users come from `netstat` and show only the name and PID.
 
 ## Safety
 
 - Only the daemon writes to the SMC. Its local socket accepts three commands: `status`, `setProfile` and `setQuietFirst`. There is no raw SMC read/write. Each connection is checked with `getpeereid`, and only root and the user logged in at the console are allowed.
 - Fan speed is always clamped to the fan's [min, max]. Writes with a mismatched type or size are rejected.
-- After switching a fan to manual mode, the daemon reads the value back. If the firmware didn't take it, that's an error. If macOS takes the fan back to auto three times in a row, the Mac is treated as unsupported and FansCtrl stops trying.
+- After switching a fan to manual mode, the daemon reads the value back. If the firmware didn't take it, that's an error. If macOS takes the fan back to auto three times in a row, the Mac is treated as unsupported and MacSteward stops trying.
 - Emergency full speed: at 108°C or above (99°C on Intel), or thermal pressure `critical`, fans go to max. They stay there until the temperature drops to 100°C (90°C on Intel).
 - Safety limit for the quiet profiles: at 103°C or above (95°C on Intel), or thermal pressure `serious`, the cap is lifted and macOS takes over. There is 6°C of hysteresis.
 - If no trustworthy temperature can be read, control goes back to macOS immediately.
@@ -82,38 +82,46 @@ For your own processes you also get the command line and working directory, and 
 
 ## Install
 
-Download `FansCtrl-x.y.z.dmg` from Releases, drag FansCtrl into Applications and open it. On first launch it offers to install the background service, which asks for an administrator password.
+Download `MacSteward-x.y.z.dmg` from Releases, drag MacSteward into Applications and open it. On first launch it offers to install the background service, which asks for an administrator password.
 
 The app is ad-hoc signed and not notarized by Apple. If Gatekeeper blocks it the first time, go to System Settings → Privacy & Security and click "Open Anyway".
 
 You can also install the background service by hand:
 
 ```bash
-sudo build/FansCtrl.app/Contents/Resources/install.sh
+sudo build/MacSteward.app/Contents/Resources/install.sh
 ```
 
-This installs `/Library/PrivilegedHelperTools/com.fansctrl.daemon`, `/Library/LaunchDaemons/com.fansctrl.daemon.plist` and `/usr/local/bin/fanctl`. To uninstall:
+This installs `/Library/PrivilegedHelperTools/com.macsteward.daemon`, `/Library/LaunchDaemons/com.macsteward.daemon.plist` and `/usr/local/bin/steward`. To uninstall:
 
 ```bash
-sudo build/FansCtrl.app/Contents/Resources/uninstall.sh
+sudo build/MacSteward.app/Contents/Resources/uninstall.sh
 ```
 
-Closing the main window leaves FansCtrl in the menu bar and hides the Dock icon. The fans are controlled by the background service, whether the app is open or not.
+Closing the main window leaves MacSteward in the menu bar and hides the Dock icon. The fans are controlled by the background service, whether the app is open or not.
+
+### Upgrading from FansCtrl
+
+MacSteward was called FansCtrl up to version 1.4.0. The app now has a new bundle ID, and the background service has a new label, socket and config path, so the two can't talk to each other.
+
+1. Install MacSteward and open it. It finds the old service and offers to replace it. Replacing it stops `com.fansctrl.daemon`, which hands the fans back to macOS on the way out, copies your profile settings over and removes the old helper, `/usr/local/bin/fanctl` and the old logs.
+2. Your app settings, such as the interface language, are copied over on first launch. A language change takes effect after you reopen the app.
+3. Delete `FansCtrl.app` from Applications. If you had turned on Open at login, turn it on again in MacSteward.
 
 ## Command line
 
 ```bash
-fanctl status            # current state
-fanctl set library       # system | library | quiet | balanced | performance | max | smart
-fanctl quiet-first on    # quiet first for Smart
-fanctl watch             # refresh every 2 seconds
-fanctl probe             # read-only check of this Mac's fans and sensors, no daemon needed
+steward status           # current state
+steward set library      # system | library | quiet | balanced | performance | max | smart
+steward quiet-first on   # quiet first for Smart
+steward watch            # refresh every 2 seconds
+steward probe            # read-only check of this Mac's fans and sensors, no daemon needed
 ```
 
-To check whether your firmware accepts manual fan speeds, first run `fanctl set system` or uninstall the service so two processes aren't writing to the SMC at once, then:
+To check whether your firmware accepts manual fan speeds, first run `steward set system` or uninstall the service so two processes aren't writing to the SMC at once, then:
 
 ```bash
-sudo fanctl selftest
+sudo steward selftest
 ```
 
 ## Building from source
@@ -141,11 +149,11 @@ swift scripts/make-icon.swift build/icon && iconutil -c icns build/icon/AppIcon.
 To debug without writing to the SMC or running as root (the socket path has to be shorter than 104 bytes):
 
 ```bash
-.build/debug/fanctld --dry-run --socket .build/dev.sock --config .build/dev-config.json
+.build/debug/stewardd --dry-run --socket .build/dev.sock --config .build/dev-config.json
 ```
 
 ```bash
-FANSCTRL_SOCKET=.build/dev.sock .build/debug/fanctl status
+MACSTEWARD_SOCKET=.build/dev.sock .build/debug/steward status
 ```
 
 In dry-run status output, the "下发" column is the RPM the daemon would write, and "SMC目标" is the target the system is actually using.
@@ -153,14 +161,14 @@ In dry-run status output, the "下发" column is the RPM the daemon would write,
 ### Layout
 
 ```
-Sources/CSMC        AppleSMC user-space client (C, keeps the 80-byte struct layout)
-Sources/FanCore     SMC encoding, model detection, profile policies, controller, Smart selector, IPC protocol,
-                    process analysis and categories, port scanning, web service probe
-Sources/fanctld     root daemon: control loop, socket server, sleep and signal handling
-Sources/fanctl      command-line tool
-Sources/FansCtrlApp main window and menu bar panel (SwiftUI, Swift Charts, Liquid Glass)
-Support/            Info.plist, app icon, install/uninstall scripts
-scripts/            build the app and DMG, generate the icon
+Sources/CSMC           AppleSMC user-space client (C, keeps the 80-byte struct layout)
+Sources/FanCore        SMC encoding, model detection, profile policies, controller, Smart selector, IPC protocol,
+                       process analysis and categories, port scanning, web service probe
+Sources/stewardd       root daemon: control loop, socket server, sleep and signal handling
+Sources/steward        command-line tool
+Sources/MacStewardApp  main window and menu bar panel (SwiftUI, Swift Charts, Liquid Glass)
+Support/               Info.plist, app icon, install/uninstall scripts
+scripts/               build the app and DMG, generate the icon
 ```
 
 ### Hardware notes
@@ -170,7 +178,7 @@ scripts/            build the app and DMG, generate the icon
 
 ## Disclaimer
 
-FansCtrl talks to the SMC directly to control the fans. It has several layers of protection (RPM clamping, lifting the cap when hot, emergency full speed, handing control back on errors), but changing how your Mac cools itself is still a risk. Use it at your own judgment.
+MacSteward talks to the SMC directly to control the fans. It has several layers of protection (RPM clamping, lifting the cap when hot, emergency full speed, handing control back on errors), but changing how your Mac cools itself is still a risk. Use it at your own judgment.
 
 ## License
 

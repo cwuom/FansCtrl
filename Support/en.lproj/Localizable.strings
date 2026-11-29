@@ -1,4 +1,4 @@
-/* FansCtrl 英文界面文案。key 是源码里的中文原文，用 scripts/check-l10n.py 检查是否齐全。 */
+/* MacSteward 英文界面文案。key 是源码里的中文原文，用 scripts/check-l10n.py 检查是否齐全。 */
 
 "%@ 已占用" = "%@ in use";
 "%@ 未知" = "%@ unknown";
@@ -19,9 +19,10 @@
 "AI 编程助手" = "AI coding assistant";
 "CPU 与 GPU 温度曲线" = "CPU and GPU temperature chart";
 "CPU 负载" = "CPU load";
-"FansCtrl 强力压制中，剩余 %lld 秒" = "FansCtrl suppressing, %lld s left";
-"FansCtrl 自身" = "FansCtrl itself";
-"FansCtrl 风扇控制" = "FansCtrl fan control";
+"MIT 许可证" = "MIT License";
+"MacSteward 强力压制中，剩余 %lld 秒" = "MacSteward suppressing, %lld s left";
+"MacSteward 自身" = "MacSteward itself";
+"MacSteward 风扇控制" = "MacSteward fan control";
 "PID %@ 正在监听 %@ %@。" = "PID %@ is listening on %@ %@.";
 "SMC key %@ 的类型 %@ 不支持写入" = "SMC key %@ has type %@, which can’t be written";
 "SMC key 不存在: %@" = "SMC key not found: %@";
@@ -39,13 +40,13 @@
 "• 退出：%@" = "• Quit: %@";
 "、" = ", ";
 "一键整理" = "Clean Up";
+"七个档位按场景切换，智能档跟着负载、电源和热压力自动选。" = "Seven profiles for different situations. Smart picks one from load, power source and thermal pressure.";
 "不到 1 分钟" = "Under 1 min";
 "不含系统共享服务" = "Excluding macOS sharing services";
 "不干预" = "Hands off";
 "不退出访达，桌面和文件不受影响" = "Finder keeps running. Desktop and files aren’t affected.";
 "严重" = "Critical";
 "中等负载" = "Moderate load";
-"为不同场景调节 Mac 风扇：在图书馆保持安静，在高负载时提前散热。支持 Apple Silicon 与 Intel Mac。" = "Mac fan control by situation: quiet in the library, early cooling under heavy load. Works on Apple Silicon and Intel Macs.";
 "主程序已退出" = "App already quit";
 "云盘同步" = "Cloud sync";
 "交换已用" = "Swap used";
@@ -75,7 +76,7 @@
 "共 %@" = "%@ total";
 "共 %@ · 压力%@" = "%@ total · Pressure: %@";
 "关于" = "About";
-"关闭主窗口后 FansCtrl 会继续在菜单栏运行，风扇控制由后台服务负责，与 App 是否打开无关。" = "Closing the main window keeps FansCtrl in the menu bar. The fans are controlled by the background service whether the app is open or not.";
+"关闭主窗口后 MacSteward 会继续在菜单栏运行，风扇控制由后台服务负责，与 App 是否打开无关。" = "Closing the main window keeps MacSteward in the menu bar. The fans are controlled by the background service whether the app is open or not.";
 "关闭所有访达窗口" = "Close all Finder windows";
 "关闭访达窗口失败：%@" = "Couldn’t close Finder windows: %@";
 "其中开发与服务 %lld 个" = "%lld for development and services";
@@ -89,6 +90,7 @@
 "写入 %@ 后回读不一致，固件可能拒绝手动控制" = "Read-back after writing %@ didn’t match. The firmware may refuse manual control.";
 "冷却中，%lld 秒后可再次使用" = "Cooling down, ready in %lld s";
 "分类" = "Category";
+"列出正在监听的端口，识别本地网页服务和它所在的项目。" = "Lists listening ports and recognizes local web services along with the project they run in.";
 "初始化" = "Starting up";
 "刷新" = "Refresh";
 "剩余 %lld 秒" = "%lld s left";
@@ -101,6 +103,7 @@
 "卸载后台服务？" = "Uninstall the background service?";
 "压制期间风扇保持最低转速；温度过高时会自动提前结束，紧急保护始终有效。" = "The fans stay at minimum speed. If it gets too hot, suppress ends early, and emergency protection always applies.";
 "压缩 %@" = "%@ compressed";
+"反馈问题" = "Report an Issue";
 "取消" = "Cancel";
 "另有 %lld 个 UDP" = "Plus %lld UDP";
 "只有本机能访问" = "Only this Mac can connect";
@@ -130,6 +133,7 @@
 "图书馆" = "Library";
 "图书馆、课堂、会议：只在静音档位之间切换" = "Library, class, meetings: only use the quiet profiles";
 "图书馆、课堂、会议：智能档只在静音档位之间切换" = "Library, class, meetings: Smart only uses the quiet profiles";
+"在 GitHub 查看" = "View on GitHub";
 "在浏览器中打开" = "Open in Browser";
 "在终端运行：短暂把风扇设为约 25% 转速 8 秒，确认本机固件接受手动控制，结束后自动恢复系统控制。" = "Run it in Terminal. It sets the fans to about 25% for 8 seconds to check that the firmware accepts manual control, then hands control back to macOS.";
 "在访达中显示" = "Show in Finder";
@@ -143,6 +147,7 @@
 "复制链接" = "Copy Link";
 "始终生效的保护" = "Always-on protection";
 "安全与密码" = "Security & passwords";
+"安全设计" = "Safety";
 "安装后台服务…" = "Install Background Service…";
 "安静" = "Quiet";
 "完全交给 macOS 控制" = "Leaves the fans to macOS";
@@ -198,15 +203,17 @@
 "手动 %lld" = "Manual %lld";
 "手动控制" = "Manual control";
 "打开" = "Open";
-"打开主界面" = "Open FansCtrl";
+"打开主界面" = "Open MacSteward";
 "打开工作目录" = "Open Working Directory";
 "打开活动监视器" = "Open Activity Monitor";
 "执行一键整理？" = "Run Clean Up?";
 "执行失败：%@" = "Failed: %@";
-"找不到 %@.sh，请使用打包好的 FansCtrl.app" = "Can’t find %@.sh. Use the packaged FansCtrl.app.";
+"找不到 %@.sh，请使用打包好的 MacSteward.app" = "Can’t find %@.sh. Use the packaged MacSteward.app.";
+"找出长期占用、持续增长和退出后残留的进程，一键整理。" = "Finds processes that hog resources, keep growing or linger after their app quits, and cleans them up in one click.";
 "拒绝访问" = "Access denied";
 "持续高负载" = "Sustained high load";
 "指定网卡" = "Specific interface";
+"按场景调节风扇，顺带照看内存、进程和本地服务。" = "Fan control by situation, plus a watch on memory, processes and local services.";
 "按档位调速" = "Following profile";
 "控制温度取 CPU、GPU 传感器中的最高值" = "Control temperature is the highest CPU or GPU sensor reading";
 "控制状态" = "Control";
@@ -221,7 +228,7 @@
 "无权访问后台服务" = "No permission to use the background service";
 "无法判断端口状态" = "Couldn’t determine the port status";
 "无法打开 AppleSMC (%@)" = "Can’t open AppleSMC (%@)";
-"无法自动重新打开，请手动退出后再打开：%@" = "Couldn’t reopen automatically. Quit FansCtrl and open it again: %@";
+"无法自动重新打开，请手动退出后再打开：%@" = "Couldn’t reopen automatically. Quit MacSteward and open it again: %@";
 "无窗口" = "No windows";
 "无窗口仍占内存" = "No windows, still using memory";
 "日常" = "Everyday";
@@ -232,6 +239,8 @@
 "暂停（睡眠/唤醒）" = "Paused (sleep/wake)";
 "更多操作" = "More actions";
 "更新…" = "Update…";
+"更新日志" = "Release Notes";
+"替换后台服务…" = "Replace Background Service…";
 "最近 5 分钟" = "Last 5 minutes";
 "最近提示" = "Last message";
 "服务" = "Services";
@@ -257,6 +266,7 @@
 "根据负载、电源和温度自动切换档位" = "Switches profiles by load, power and temperature";
 "档位" = "Profiles";
 "检测中" = "Checking";
+"检测到 FansCtrl 留下的后台服务。MacSteward 要换上自己的服务才能控制风扇，原来的档位设置会保留。替换时会弹出系统授权窗口。" = "Found the background service left by FansCtrl. MacSteward needs to replace it with its own service to control the fans. Your profile settings are kept. macOS will ask for an administrator password.";
 "概览" = "Overview";
 "模式" = "Mode";
 "模拟器" = "Simulator";
@@ -270,7 +280,7 @@
 "没有发现" = "None found";
 "没有发现异常进程，系统状态良好" = "No problem processes found";
 "没有发现本机 Web 服务" = "No local web services found";
-"没有控制“访达”的权限：请在「系统设置 → 隐私与安全性 → 自动化」中允许 FansCtrl 控制访达" = "No permission to control Finder. Allow FansCtrl to control Finder in System Settings → Privacy & Security → Automation.";
+"没有控制“访达”的权限：请在「系统设置 → 隐私与安全性 → 自动化」中允许 MacSteward 控制访达" = "No permission to control Finder. Allow MacSteward to control Finder in System Settings → Privacy & Security → Automation.";
 "没有无窗口的应用" = "No apps without windows";
 "没有正在运行的开发服务" = "No development services running";
 "没有结束 %@：进程已退出、已被替换，或无权结束" = "Didn’t end %@: it already exited, was replaced, or can’t be ended by you";
@@ -278,7 +288,6 @@
 "温度" = "Temperature";
 "游戏" = "Game";
 "热压力" = "Thermal pressure";
-"版本 %@" = "Version %@";
 "版本控制" = "Version control";
 "状态" = "Status";
 "用途" = "Purpose";
@@ -362,7 +371,7 @@
 "通讯" = "Communication";
 "通过指定地址可以访问" = "Reachable at a specific address";
 "重新安装后台服务…" = "Reinstall Background Service…";
-"重新打开 FansCtrl 后生效" = "Takes effect after FansCtrl reopens";
+"重新打开 MacSteward 后生效" = "Takes effect after MacSteward reopens";
 "长时间不关机时定期整理一次，可以回收内存、减少后台干扰。执行前会再次确认。" = "If your Mac stays on for days, run this now and then to free memory and cut background noise. It asks before doing anything.";
 "长时间运行" = "Long-running";
 "长时间运行体检" = "Long uptime check-up";
@@ -372,6 +381,7 @@
 "附近的空闲端口：%@" = "Nearby free port: %@";
 "集成开发环境" = "IDE";
 "需先更新后台服务" = "Update the background service first";
+"需要替换旧版后台服务" = "The Old Background Service Needs Replacing";
 "静音优先" = "Quiet first";
 "静音优先 · 负载较高" = "Quiet first · high load";
 "静音封顶中" = "Capped for quiet";

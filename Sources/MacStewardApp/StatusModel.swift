@@ -39,6 +39,8 @@ final class StatusModel {
     /// 服务协议过旧，新命令（如强力压制）无法使用
     var serviceLacksFeatures: Bool { status?.isOutdated ?? false }
     private(set) var launchAtLogin = SMAppService.mainApp.status == .enabled
+    /// 旧版 FansCtrl 的后台服务还装着，需要用安装脚本换成新服务
+    private(set) var legacyServiceInstalled = LegacyFansCtrl.serviceInstalled()
     var message: String?
 
     /// 保留 5 分钟（2 秒一个点）
@@ -169,6 +171,7 @@ final class StatusModel {
         } catch {
             message = "\(error)"
         }
+        legacyServiceInstalled = LegacyFansCtrl.serviceInstalled()
         Task { await refresh() }
     }
 

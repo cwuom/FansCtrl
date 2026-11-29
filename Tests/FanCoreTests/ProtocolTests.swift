@@ -69,7 +69,7 @@ import Testing
 
 @Suite struct ConfigTests {
     private func tempPath() -> String {
-        NSTemporaryDirectory() + "fansctrl-test-\(UUID().uuidString)/config.json"
+        NSTemporaryDirectory() + "macsteward-test-\(UUID().uuidString)/config.json"
     }
 
     @Test func missingOrCorruptFallsBackToDefault() throws {

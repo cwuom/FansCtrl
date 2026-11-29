@@ -326,7 +326,7 @@ final class ResourceMonitor {
 
         var description: String {
             switch self {
-            case .automationDenied: return String(localized: "没有控制“访达”的权限：请在「系统设置 → 隐私与安全性 → 自动化」中允许 FansCtrl 控制访达")
+            case .automationDenied: return String(localized: "没有控制“访达”的权限：请在「系统设置 → 隐私与安全性 → 自动化」中允许 MacSteward 控制访达")
             case .failed(let m): return String(localized: "关闭访达窗口失败：\(m)")
             }
         }
