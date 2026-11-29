@@ -68,10 +68,10 @@ public enum IPCError: Error, Equatable, CustomStringConvertible {
 
     public var description: String {
         switch self {
-        case .invalidRequest(let m): return "请求无效：\(m)"
-        case .notRunning: return "后台服务未运行"
-        case .permissionDenied: return "无权访问后台服务"
-        case .io(let m): return "通信失败：\(m)"
+        case .invalidRequest(let m): return String(localized: "请求无效：\(m)")
+        case .notRunning: return String(localized: "后台服务未运行")
+        case .permissionDenied: return String(localized: "无权访问后台服务")
+        case .io(let m): return String(localized: "通信失败：\(m)")
         }
     }
 }

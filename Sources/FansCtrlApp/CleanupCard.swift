@@ -55,7 +55,7 @@ struct CleanupCard: View {
             Toggle(isOn: $endOrphans) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text("结束主程序已退出的后台进程（\(orphans.count)）")
-                    Text(orphans.isEmpty ? "没有发现" : orphans.map(\.name).joined(separator: "、"))
+                    Text(orphans.isEmpty ? String(localized: "没有发现") : orphans.map(\.name).localizedList)
                         .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
@@ -97,9 +97,9 @@ struct CleanupCard: View {
 
     private var summary: String {
         var lines: [String] = []
-        if closeFinder { lines.append("• 关闭所有访达窗口") }
-        if !plannedQuits.isEmpty { lines.append("• 退出：" + plannedQuits.map(\.name).joined(separator: "、")) }
-        if endOrphans, !orphans.isEmpty { lines.append("• 结束后台进程：" + orphans.map(\.name).joined(separator: "、")) }
+        if closeFinder { lines.append(String(localized: "• 关闭所有访达窗口")) }
+        if !plannedQuits.isEmpty { lines.append(String(localized: "• 退出：\(plannedQuits.map(\.name).localizedList)")) }
+        if endOrphans, !orphans.isEmpty { lines.append(String(localized: "• 结束后台进程：\(orphans.map(\.name).localizedList)")) }
         return lines.joined(separator: "\n")
     }
 
@@ -108,17 +108,17 @@ struct CleanupCard: View {
         var problems: [String] = []
         if closeFinder {
             switch monitor.closeFinderWindows() {
-            case .success: done.append("已关闭访达窗口")
+            case .success: done.append(String(localized: "已关闭访达窗口"))
             case .failure(let e): problems.append("\(e)")
             }
         }
         let quit = plannedQuits.filter { monitor.end($0, mode: .graceful) }
-        if !quit.isEmpty { done.append("已请求退出 \(quit.count) 个应用") }
+        if !quit.isEmpty { done.append(String(localized: "已请求退出 \(quit.count) 个应用")) }
         if endOrphans {
             let ended = orphans.filter { monitor.end($0, mode: .graceful) }
-            if !ended.isEmpty { done.append("已结束 \(ended.count) 组后台进程") }
+            if !ended.isEmpty { done.append(String(localized: "已结束 \(ended.count) 组后台进程")) }
         }
-        monitor.message = (done + problems).joined(separator: "；")
+        monitor.message = (done + problems).joined(separator: String(localized: "；", comment: "多条结果之间的分隔符"))
         Task { await monitor.sampleOnce() }
     }
 }

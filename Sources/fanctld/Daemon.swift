@@ -54,8 +54,9 @@ final class Daemon: @unchecked Sendable {
         let silicon = hw?.sensors.appleSilicon ?? true
         controller = FanController(tuning: silicon ? .appleSilicon : .intel)
         if let hw {
-            if hw.fans.isEmpty { unsupportedReason = "未检测到风扇（无风扇机型无需控制）" }
-            else if hw.strategy == .unsupported { unsupportedReason = "未找到风扇模式 key，本机固件不支持手动控制" }
+            // 守护进程没有本地化资源，这里拿到的是中文原文；标成 String(localized:) 是为了让 App 侧的译文表覆盖到它们
+            if hw.fans.isEmpty { unsupportedReason = String(localized: "未检测到风扇（无风扇机型无需控制）") }
+            else if hw.strategy == .unsupported { unsupportedReason = String(localized: "未找到风扇模式 key，本机固件不支持手动控制") }
             log.info("model=\(self.model, privacy: .public) fans=\(hw.fans.count) strategy=\(String(describing: hw.strategy), privacy: .public) cpuSensors=\(hw.sensors.cpu.count) gpuSensors=\(hw.sensors.gpu.count)")
         }
     }
@@ -194,7 +195,7 @@ final class Daemon: @unchecked Sendable {
         let overridden = appliedManual && fanReadings.contains { $0.manual == false }
         if overridden {
             lastWritten = [:]
-            recordFailure("风扇模式被系统改回自动")
+            recordFailure(String(localized: "风扇模式被系统改回自动"))
             if unsupportedReason != nil { return }
         }
         for (index, rpm) in targets.sorted(by: { $0.key < $1.key }) where lastWritten[index] != rpm {
@@ -260,7 +261,7 @@ final class Daemon: @unchecked Sendable {
                 if p != .system { tick() }
             case .setSuppress(true):
                 guard unsupportedReason == nil, hw?.canControl == true else {
-                    return IPCResponse(ok: false, error: "本机不支持手动控制风扇，无法强力压制", status: snapshot())
+                    return IPCResponse(ok: false, error: String(localized: "本机不支持手动控制风扇，无法强力压制"), status: snapshot())
                 }
                 switch suppression.start(now: now) {
                 case .started:

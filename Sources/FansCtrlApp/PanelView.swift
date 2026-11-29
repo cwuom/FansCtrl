@@ -16,7 +16,7 @@ struct PanelView: View {
                 if let r = resources.resources { PanelResourceStrip(resources: r) }
                 SuppressControl(model: model, status: s)
                 PanelProfiles(model: model, status: s)
-                if let note = s.lastError { NoticeRow(text: note) }
+                if let note = s.lastError { NoticeRow(text: DaemonMessage.localized(note)) }
             }
             if let m = model.message { NoticeRow(text: m, tint: .blue) }
             footer
@@ -43,7 +43,7 @@ struct PanelView: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text("FansCtrl").font(.headline)
-                Text(model.status?.model ?? "风扇控制").font(.caption).foregroundStyle(.secondary)
+                Text(model.status?.model ?? String(localized: "风扇控制")).font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
             if let s = model.status { StateChip(state: s.state, countdown: model.suppressCountdown) }
@@ -90,7 +90,7 @@ private struct PanelResourceStrip: View {
         .glassCard(cornerRadius: 16)
     }
 
-    private func item(_ title: String, _ value: String, _ symbol: String, warn: Bool) -> some View {
+    private func item(_ title: LocalizedStringKey, _ value: String, _ symbol: String, warn: Bool) -> some View {
         VStack(spacing: 2) {
             Label(title, systemImage: symbol).font(.caption2).foregroundStyle(.secondary)
             Text(value)
@@ -152,7 +152,7 @@ private struct PanelProfiles: View {
                             VStack(alignment: .leading, spacing: 1) {
                                 Text("智能").font(.subheadline.weight(.semibold))
                                 Text(smartSelected
-                                     ? "当前：\(status.activeProfile.displayName) · \(status.smartReason ?? "")"
+                                     ? String(localized: "当前：\(status.activeProfile.displayName) · \(DaemonMessage.localized(status.smartReason ?? ""))")
                                      : FanProfile.smart.summary)
                                     .font(.caption2)
                                     .lineLimit(1)

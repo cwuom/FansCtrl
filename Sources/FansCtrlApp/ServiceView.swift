@@ -6,6 +6,7 @@ struct ServiceView: View {
     let model: StatusModel
     @AppStorage(AppPreferences.showWindowOnLaunch) private var showWindowOnLaunch = true
     @State private var confirmUninstall = false
+    @State private var language = LanguagePreference.standard.selected
 
     private static let selftestCommand = "sudo fanctl set system && sudo fanctl selftest"
 
@@ -14,6 +15,7 @@ struct ServiceView: View {
             Section("通用") {
                 Toggle("登录时打开", isOn: Binding(get: { model.launchAtLogin }, set: { model.setLaunchAtLogin($0) }))
                 Toggle("启动时显示主窗口", isOn: $showWindowOnLaunch)
+                LanguagePicker(language: $language, model: model)
                 Text("关闭主窗口后 FansCtrl 会继续在菜单栏运行，风扇控制由后台服务负责，与 App 是否打开无关。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -31,7 +33,7 @@ struct ServiceView: View {
                     LabeledContent("手动控制", value: s.controlSupported ? "支持" : "不支持")
                     if s.dryRun { LabeledContent("模式", value: "演示（dry-run，不写入硬件）") }
                     if let e = s.lastError {
-                        LabeledContent("最近提示") { Text(e).foregroundStyle(.orange).multilineTextAlignment(.trailing) }
+                        LabeledContent("最近提示") { Text(DaemonMessage.localized(e)).foregroundStyle(.orange).multilineTextAlignment(.trailing) }
                     }
                 }
                 HStack {
@@ -50,7 +52,7 @@ struct ServiceView: View {
                 Button("复制命令") {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(Self.selftestCommand, forType: .string)
-                    model.message = "已复制自检命令"
+                    model.message = String(localized: "已复制自检命令")
                 }
             } header: {
                 Text("硬件自检")
@@ -73,16 +75,55 @@ struct ServiceView: View {
 
     private var connectionText: String {
         switch model.connection {
-        case .connected: return "运行中"
-        case .unknown: return "检测中"
-        case .notRunning: return "未安装或未运行"
-        case .denied: return "拒绝访问"
+        case .connected: return String(localized: "运行中")
+        case .unknown: return String(localized: "检测中")
+        case .notRunning: return String(localized: "未安装或未运行")
+        case .denied: return String(localized: "拒绝访问")
         case .failed(let m): return m
         }
     }
 
     private var connectionSymbol: String {
         model.connection == .connected ? "checkmark.circle.fill" : "exclamationmark.circle"
+    }
+}
+
+/// 界面语言选择。切换后要重新打开 App 才生效，提供一键重新打开。
+private struct LanguagePicker: View {
+    @Binding var language: AppLanguage
+    let model: StatusModel
+
+    private var pref: LanguagePreference { .standard }
+
+    /// 选中的语言和当前正在显示的语言不同时提示重新打开
+    private var needsRelaunch: Bool {
+        let running = Bundle.main.preferredLocalizations.first
+        return pref.effectiveLocalization(for: language, systemLanguages: LanguagePreference.systemLanguages) != running
+    }
+
+    var body: some View {
+        Picker("界面语言", selection: Binding(get: { language }, set: { new in
+            language = new
+            pref.select(new)
+        })) {
+            ForEach(AppLanguage.allCases) { Text($0.title).tag($0) }
+        }
+        if needsRelaunch {
+            HStack(spacing: 10) {
+                Label("重新打开 FansCtrl 后生效", systemImage: "arrow.clockwise.circle")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+                Spacer()
+                if AppRelauncher.canRelaunch {
+                    Button("立即重新打开") {
+                        AppRelauncher.relaunch { error in
+                            model.message = String(localized: "无法自动重新打开，请手动退出后再打开：\(error.localizedDescription)")
+                        }
+                    }
+                    .help("风扇由后台服务控制，重新打开 App 不影响当前档位")
+                }
+            }
+        }
     }
 }
 

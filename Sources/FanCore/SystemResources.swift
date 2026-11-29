@@ -8,9 +8,9 @@ public enum MemoryPressure: Int, Codable, Sendable, Comparable {
 
     public var displayName: String {
         switch self {
-        case .normal: return "正常"
-        case .warning: return "偏高"
-        case .critical: return "严重"
+        case .normal: return String(localized: "正常")
+        case .warning: return String(localized: "偏高")
+        case .critical: return String(localized: "严重")
         }
     }
 }
@@ -159,23 +159,24 @@ public enum HealthAdvisor {
         if let m = r.memory {
             switch m.pressure {
             case .critical:
-                issues.append(HealthIssue(id: "pressure", severity: .critical, title: "内存压力严重",
-                                          advice: "系统正在大量压缩和交换内存，请先退出下方建议处理的大内存应用"))
+                issues.append(HealthIssue(id: "pressure", severity: .critical, title: String(localized: "内存压力严重"),
+                                          advice: String(localized: "系统正在大量压缩和交换内存，请先退出下方建议处理的大内存应用")))
             case .warning:
-                issues.append(HealthIssue(id: "pressure", severity: .warning, title: "内存压力偏高",
-                                          advice: "退出暂时不用的应用可以明显改善流畅度"))
+                issues.append(HealthIssue(id: "pressure", severity: .warning, title: String(localized: "内存压力偏高"),
+                                          advice: String(localized: "退出暂时不用的应用可以明显改善流畅度")))
             case .normal:
                 break
             }
+            let swapGB = String(format: "%.1f", Double(m.swapUsed) / gb)
             let swapRatio = Double(m.swapUsed) / Double(max(m.total, 1))
             if swapRatio >= 0.5 {
                 issues.append(HealthIssue(id: "swap", severity: .critical,
-                                          title: String(format: "交换空间已用 %.1f GB", Double(m.swapUsed) / gb),
-                                          advice: "长期大量交换会拖慢系统并加速磨损磁盘，建议退出大内存应用或重启"))
+                                          title: String(localized: "交换空间已用 \(swapGB) GB"),
+                                          advice: String(localized: "长期大量交换会拖慢系统并加速磨损磁盘，建议退出大内存应用或重启")))
             } else if swapRatio >= 0.25 {
                 issues.append(HealthIssue(id: "swap", severity: .warning,
-                                          title: String(format: "交换空间已用 %.1f GB", Double(m.swapUsed) / gb),
-                                          advice: "退出闲置的大内存应用后，交换空间会逐步回收"))
+                                          title: String(localized: "交换空间已用 \(swapGB) GB"),
+                                          advice: String(localized: "退出闲置的大内存应用后，交换空间会逐步回收")))
             }
         }
 
@@ -183,23 +184,23 @@ public enum HealthAdvisor {
             let freeGB = Double(d.available) / gb
             if d.availableFraction < 0.05 || freeGB < 10 {
                 issues.append(HealthIssue(id: "disk", severity: .critical,
-                                          title: String(format: "磁盘仅剩 %.0f GB", freeGB),
-                                          advice: "空间不足会导致交换失败、应用卡死，请尽快清理大文件"))
+                                          title: String(localized: "磁盘仅剩 \(Int(freeGB.rounded())) GB"),
+                                          advice: String(localized: "空间不足会导致交换失败、应用卡死，请尽快清理大文件")))
             } else if d.availableFraction < 0.10 || freeGB < 20 {
                 issues.append(HealthIssue(id: "disk", severity: .warning,
-                                          title: String(format: "磁盘剩余 %.0f GB", freeGB),
-                                          advice: "建议保留至少 10% 的可用空间，供交换文件和系统更新使用"))
+                                          title: String(localized: "磁盘剩余 \(Int(freeGB.rounded())) GB"),
+                                          advice: String(localized: "建议保留至少 10% 的可用空间，供交换文件和系统更新使用")))
             }
         }
 
         if let up = r.uptime {
             let days = up / 86_400
             if days >= 21 {
-                issues.append(HealthIssue(id: "uptime", severity: .warning, title: "已连续运行 \(Int(days)) 天",
-                                          advice: "长期不重启会累积内存碎片和后台残留，找个空闲时间重启一次"))
+                issues.append(HealthIssue(id: "uptime", severity: .warning, title: String(localized: "已连续运行 \(Int(days)) 天"),
+                                          advice: String(localized: "长期不重启会累积内存碎片和后台残留，找个空闲时间重启一次")))
             } else if days >= 7 {
-                issues.append(HealthIssue(id: "uptime", severity: .info, title: "已连续运行 \(Int(days)) 天",
-                                          advice: "可以先用“一键整理”回收资源，必要时再重启"))
+                issues.append(HealthIssue(id: "uptime", severity: .info, title: String(localized: "已连续运行 \(Int(days)) 天"),
+                                          advice: String(localized: "可以先用“一键整理”回收资源，必要时再重启")))
             }
         }
         return issues.sorted { $0.severity > $1.severity }

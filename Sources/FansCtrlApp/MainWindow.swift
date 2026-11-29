@@ -3,17 +3,18 @@ import FanCore
 import SwiftUI
 
 enum MainSection: String, CaseIterable, Identifiable {
-    case overview, resources, profiles, service, about
+    case overview, resources, network, profiles, service, about
 
     var id: Self { self }
 
     var title: String {
         switch self {
-        case .overview: return "概览"
-        case .resources: return "资源"
-        case .profiles: return "档位"
-        case .service: return "设置"
-        case .about: return "关于"
+        case .overview: return String(localized: "概览")
+        case .resources: return String(localized: "资源")
+        case .network: return String(localized: "端口与服务")
+        case .profiles: return String(localized: "档位")
+        case .service: return String(localized: "设置")
+        case .about: return String(localized: "关于")
         }
     }
 
@@ -21,6 +22,7 @@ enum MainSection: String, CaseIterable, Identifiable {
         switch self {
         case .overview: return "gauge.with.dots.needle.67percent"
         case .resources: return "memorychip"
+        case .network: return "network"
         case .profiles: return "dial.high"
         case .service: return "gearshape"
         case .about: return "info.circle"
@@ -92,6 +94,8 @@ struct MainWindow: View {
             ConnectionGate(model: model) { OverviewView(model: model, status: $0) }
         case .resources:
             ResourcesView(monitor: resources)
+        case .network:
+            NetworkView(monitor: resources)
         case .profiles:
             ConnectionGate(model: model) { ProfilesView(model: model, status: $0) }
         case .service:

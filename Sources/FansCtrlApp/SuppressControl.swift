@@ -8,7 +8,7 @@ struct SuppressControl: View {
     let status: StatusSnapshot
     @State private var confirming = false
 
-    static let warning = "开启强力压制会瞬间降低噪音 60 秒，请立刻关闭高负载软件。"
+    static let warning = String(localized: "开启强力压制会瞬间降低噪音 60 秒，请立刻关闭高负载软件。")
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
@@ -62,11 +62,11 @@ struct SuppressControl: View {
     }
 
     private func idleSubtitle(cooldown: Double?) -> String {
-        if model.serviceLacksFeatures { return "需先更新后台服务" }
-        if !status.controlSupported { return "本机不支持手动控制" }
-        if let c = cooldown { return "冷却中，\(Int(c.rounded(.up))) 秒后可再次使用" }
-        if let note = status.suppressNote { return note }
-        return "风扇突然变吵时，瞬间静音 60 秒"
+        if model.serviceLacksFeatures { return String(localized: "需先更新后台服务") }
+        if !status.controlSupported { return String(localized: "本机不支持手动控制") }
+        if let c = cooldown { return String(localized: "冷却中，\(Int(c.rounded(.up))) 秒后可再次使用") }
+        if let note = status.suppressNote { return DaemonMessage.localized(note) }
+        return String(localized: "风扇突然变吵时，瞬间静音 60 秒")
     }
 
     private var confirmation: some View {

@@ -7,9 +7,9 @@ enum ServiceInstallerError: Error, CustomStringConvertible {
 
     var description: String {
         switch self {
-        case .scriptMissing(let n): return "找不到 \(n).sh，请使用打包好的 FansCtrl.app"
-        case .failed(let m): return "执行失败：\(m)"
-        case .cancelled: return "已取消授权"
+        case .scriptMissing(let n): return String(localized: "找不到 \(n).sh，请使用打包好的 FansCtrl.app")
+        case .failed(let m): return String(localized: "执行失败：\(m)")
+        case .cancelled: return String(localized: "已取消授权")
         }
     }
 }
@@ -28,7 +28,7 @@ enum ServiceInstaller {
         NSAppleScript(source: source)?.executeAndReturnError(&error)
         if let error {
             if (error[NSAppleScript.errorNumber] as? Int) == -128 { throw ServiceInstallerError.cancelled }
-            throw ServiceInstallerError.failed(error[NSAppleScript.errorMessage] as? String ?? "未知错误")
+            throw ServiceInstallerError.failed(error[NSAppleScript.errorMessage] as? String ?? String(localized: "未知错误"))
         }
     }
 }

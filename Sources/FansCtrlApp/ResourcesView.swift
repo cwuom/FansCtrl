@@ -56,7 +56,8 @@ struct ResourceMetricsRow: View {
 
     static func uptimeText(_ t: TimeInterval) -> String {
         let days = Int(t / 86_400), hours = Int(t.truncatingRemainder(dividingBy: 86_400) / 3600)
-        return days > 0 ? "\(days) 天 \(hours) 时" : "\(hours) 小时 \(Int(t.truncatingRemainder(dividingBy: 3600) / 60)) 分"
+        let minutes = Int(t.truncatingRemainder(dividingBy: 3600) / 60)
+        return days > 0 ? String(localized: "\(days) 天 \(hours) 时") : String(localized: "\(hours) 小时 \(minutes) 分")
     }
 
     private func pressureColor(_ p: MemoryPressure) -> Color {
@@ -68,10 +69,10 @@ struct ResourceMetricsRow: View {
     }
 }
 
-private struct MetricTile: View {
-    let title: String
+struct MetricTile: View {
+    let title: LocalizedStringKey
     let value: String
-    let detail: String
+    let detail: LocalizedStringKey
     let fraction: Double?
     let tint: Color
     let symbol: String
@@ -201,11 +202,11 @@ private struct RecommendationsCard: View {
         .confirmationDialog("结束 \(chosen.count) 个应用/进程？", isPresented: $confirm) {
             Button("结束", role: .destructive) {
                 let ended = chosen.filter { monitor.end($0, mode: .graceful) }
-                monitor.message = "已请求结束：\(ended.map(\.name).joined(separator: "、"))"
+                monitor.message = String(localized: "已请求结束：\(ended.map(\.name).localizedList)")
                 selected.removeAll()
             }
         } message: {
-            Text(chosen.map(\.name).joined(separator: "、") + "\n普通应用会正常退出，可能会先询问是否保存。")
+            Text(chosen.map(\.name).localizedList + "\n" + String(localized: "普通应用会正常退出，可能会先询问是否保存。"))
         }
         .onChange(of: items.map(\.id)) { _, ids in selected.formIntersection(ids) }
     }
@@ -258,12 +259,17 @@ private struct ProcessTableCard: View {
     let monitor: ResourceMonitor
     @State private var sortOrder = [KeyPathComparator(\ProcessGroup.cpuPercent, order: .reverse)]
     @State private var search = ""
+    @State private var category: ProcessCategory?
     @State private var forceTarget: ProcessGroup?
 
     private var rows: [ProcessGroup] {
-        let filtered = search.isEmpty ? monitor.groups
-            : monitor.groups.filter { $0.name.localizedCaseInsensitiveContains(search) }
-        return filtered.sorted(using: sortOrder)
+        monitor.groups.filter { g in
+            if let category, g.category != category { return false }
+            return search.isEmpty || g.name.localizedCaseInsensitiveContains(search)
+                || g.kind.title.localizedCaseInsensitiveContains(search)
+                || (g.bundleID?.localizedCaseInsensitiveContains(search) ?? false)
+        }
+        .sorted(using: sortOrder)
     }
 
     var body: some View {
@@ -274,9 +280,12 @@ private struct ProcessTableCard: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Spacer()
-                TextField("搜索", text: $search)
+                TextField("搜索名称或用途", text: $search)
                     .textFieldStyle(.roundedBorder)
                     .frame(width: 180)
+            }
+            if !monitor.groups.isEmpty {
+                CategoryFilterBar(groups: monitor.groups, selection: $category)
             }
             Table(rows, sortOrder: $sortOrder) {
                 TableColumn("名称", value: \.name) { g in
@@ -297,6 +306,14 @@ private struct ProcessTableCard: View {
                     Text(ByteFormat.string(g.footprint)).monospacedDigit()
                 }
                 .width(80)
+                TableColumn("用途", value: \.kindTitle) { g in KindLabel(kind: g.kind) }
+                    .width(min: 90, ideal: 110)
+                TableColumn("已运行", value: \.runningSeconds) { g in
+                    Text(g.startedAt == nil ? "—" : DurationText.short(g.runningSeconds))
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                }
+                .width(min: 70, ideal: 90)
                 TableColumn("状态") { g in
                     Text(status(of: g))
                         .foregroundStyle(g.isRecommended ? Color.orange : Color.secondary)
@@ -332,8 +349,8 @@ private struct ProcessTableCard: View {
 
     private func status(of g: ProcessGroup) -> String {
         if let p = g.protection { return p.reason }
-        if g.isFrontmost { return "正在使用" }
+        if g.isFrontmost { return String(localized: "正在使用") }
         if let a = g.anomalies.first { return a.title }
-        return g.isApp ? (g.windowCount == 0 ? "无窗口" : "\(g.windowCount) 个窗口") : "后台进程"
+        return g.isApp ? (g.windowCount == 0 ? String(localized: "无窗口") : String(localized: "\(g.windowCount) 个窗口")) : String(localized: "后台进程")
     }
 }

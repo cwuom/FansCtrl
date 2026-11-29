@@ -9,14 +9,21 @@ public struct AppContext: Equatable, Sendable {
     /// 普通前台 App（有 Dock 图标）
     public var isRegular: Bool
     public var windowCount: Int
+    /// 只在菜单栏显示的 App
+    public var isAccessory: Bool
+    /// Info.plist 里的 LSApplicationCategoryType
+    public var categoryType: String?
 
-    public init(pid: Int32, name: String, bundleID: String?, bundlePath: String?, isRegular: Bool, windowCount: Int) {
+    public init(pid: Int32, name: String, bundleID: String?, bundlePath: String?, isRegular: Bool, windowCount: Int,
+                isAccessory: Bool = false, categoryType: String? = nil) {
         self.pid = pid
         self.name = name
         self.bundleID = bundleID
         self.bundlePath = bundlePath
         self.isRegular = isRegular
         self.windowCount = windowCount
+        self.isAccessory = isAccessory
+        self.categoryType = categoryType
     }
 }
 
@@ -29,26 +36,26 @@ public enum ProcessAnomaly: Hashable, Sendable {
 
     public var title: String {
         switch self {
-        case .sustainedCPU: return "后台持续高 CPU"
-        case .largeMemory: return "内存占用过大"
-        case .memoryGrowth: return "内存持续增长"
-        case .windowlessHeavyApp: return "无窗口仍占内存"
-        case .orphanedHelpers: return "主程序已退出"
+        case .sustainedCPU: return String(localized: "后台持续高 CPU")
+        case .largeMemory: return String(localized: "内存占用过大")
+        case .memoryGrowth: return String(localized: "内存持续增长")
+        case .windowlessHeavyApp: return String(localized: "无窗口仍占内存")
+        case .orphanedHelpers: return String(localized: "主程序已退出")
         }
     }
 
     public var detail: String {
         switch self {
         case .sustainedCPU(let p):
-            return String(format: "近 30 秒平均占用 %.0f%% CPU，且不在前台使用", p)
+            return String(localized: "近 30 秒平均占用 \(Int(p.rounded()))% CPU，且不在前台使用")
         case .largeMemory(let b):
-            return "占用 \(ByteFormat.string(b)) 内存"
+            return String(localized: "占用 \(ByteFormat.string(b)) 内存")
         case .memoryGrowth(let b, let m):
-            return "\(m) 分钟内增长 \(ByteFormat.string(b))，可能存在内存泄漏"
+            return String(localized: "\(m) 分钟内增长 \(ByteFormat.string(b))，可能存在内存泄漏")
         case .windowlessHeavyApp(let b):
-            return "已没有打开的窗口，却仍占用 \(ByteFormat.string(b))"
+            return String(localized: "已没有打开的窗口，却仍占用 \(ByteFormat.string(b))")
         case .orphanedHelpers:
-            return "所属 App 已退出，这些后台进程仍在运行"
+            return String(localized: "所属 App 已退出，这些后台进程仍在运行")
         }
     }
 
@@ -67,9 +74,9 @@ public enum ProcessProtection: Equatable, Sendable {
 
     public var reason: String {
         switch self {
-        case .system: return "系统组件"
-        case .critical: return "系统关键进程"
-        case .selfApp: return "FansCtrl 自身"
+        case .system: return String(localized: "系统组件")
+        case .critical: return String(localized: "系统关键进程")
+        case .selfApp: return String(localized: "FansCtrl 自身")
         }
     }
 }
@@ -98,6 +105,13 @@ public struct ProcessGroup: Identifiable, Equatable, Sendable {
     public var protection: ProcessProtection?
     public var anomalies: [ProcessAnomaly]
     public var score: Double
+    public var kind: ProcessKind = .unknown
+    /// 组内最早启动的进程的启动时间（Unix 时间戳）
+    public var startedAt: TimeInterval?
+    /// 组内是否有进程在监听端口
+    public var isListening = false
+
+    public var category: ProcessCategory { kind.category }
 
     /// 有异常、不受保护、且不是用户正在用的前台 App，才建议结束
     public var isRecommended: Bool { !anomalies.isEmpty && protection == nil && !isFrontmost }
@@ -151,8 +165,17 @@ public struct ProcessAnalyzer: Sendable {
         return String(path[..<r.lowerBound]) + ".app"
     }
 
+    /// 判断进程是否受保护（系统组件、关键进程、自身），受保护的进程不提供结束操作
+    public static func protection(name: String, path: String, processNames: [String] = [], isSelf: Bool) -> ProcessProtection? {
+        if isSelf { return .selfApp }
+        if criticalNames.contains(name) || processNames.contains(where: { criticalNames.contains($0) }) { return .critical }
+        if path.isEmpty || systemPrefixes.contains(where: { path.hasPrefix($0) }) { return .system }
+        return nil
+    }
+
     public mutating func update(samples: [ProcessSample], apps: [AppContext], frontmostPID: Int32?,
-                                selfPID: Int32, totalMemory: UInt64, now: Double) -> [ProcessGroup] {
+                                selfPID: Int32, totalMemory: UInt64, now: Double,
+                                listeningPIDs: Set<Int32> = []) -> [ProcessGroup] {
         let dt = lastUpdate.map { now - $0 } ?? 0
         lastUpdate = now
 
@@ -180,6 +203,7 @@ public struct ProcessAnalyzer: Sendable {
         let alpha = dt > 0 ? 1 - exp(-dt / config.cpuTimeConstant) : 1
         var groups: [ProcessGroup] = []
         var seen = Set<String>()
+        let byPID = Dictionary(samples.map { ($0.pid, $0) }, uniquingKeysWith: { a, _ in a })
 
         for (key, procs) in buckets {
             seen.insert(key)
@@ -203,14 +227,10 @@ public struct ProcessAnalyzer: Sendable {
             let frontmost = frontmostPID.map { pids.contains($0) || app?.pid == $0 } ?? false
             let path = procs.first?.path ?? ""
 
-            var protection: ProcessProtection?
-            if pids.contains(selfPID) {
-                protection = .selfApp
-            } else if Self.criticalNames.contains(name) || procs.contains(where: { Self.criticalNames.contains($0.name) }) {
-                protection = .critical
-            } else if Self.systemPrefixes.contains(where: { path.hasPrefix($0) }) {
-                protection = .system
-            }
+            var protection = Self.protection(name: name, path: path, processNames: procs.map(\.name),
+                                             isSelf: pids.contains(selfPID))
+            // 读不到路径的进程以前不算系统进程，这里保持原有判断
+            if protection == .system, path.isEmpty { protection = nil }
 
             var anomalies: [ProcessAnomaly] = []
             if !frontmost, now - first >= config.minObservation, ema >= config.sustainedCPUPercent {
@@ -237,11 +257,23 @@ public struct ProcessAnalyzer: Sendable {
                 + min(ema / 100, 4) * 2
                 + Double(footprint) / Double(max(totalMemory, 1)) * 10
 
+            let pidSet = Set(pids)
+            let listening = !pidSet.isDisjoint(with: listeningPIDs)
+            let kind = ProcessClassifier.classify(ClassifierInput(
+                name: name, bundleID: app?.bundleID, bundlePath: key.hasPrefix("pid:") ? nil : key,
+                executableNames: procs.map(\.name), executablePaths: procs.map(\.path), isApp: isApp,
+                isAccessory: app?.isAccessory ?? false, appCategoryType: app?.categoryType, isListening: listening,
+                protection: protection,
+                startedFromDevHost: app == nil && Self.startedFromDevHost(procs, inGroup: pidSet, byPID: byPID),
+                isLaunchdChild: procs.contains { $0.ppid == 1 }
+            ))
+
             groups.append(ProcessGroup(
                 id: key, name: name, bundleID: app?.bundleID, bundlePath: key.hasPrefix("pid:") ? nil : key,
                 mainPID: app?.pid, pids: pids, cpuPercent: ema, footprint: footprint, isApp: isApp,
                 isFrontmost: frontmost, windowCount: app?.windowCount ?? 0, protection: protection,
-                anomalies: anomalies, score: score
+                anomalies: anomalies, score: score, kind: kind,
+                startedAt: procs.map(\.startTime).filter { $0 > 0 }.min(), isListening: listening
             ))
         }
 
@@ -252,6 +284,20 @@ public struct ProcessAnalyzer: Sendable {
             memHistory[key] = nil
         }
         return groups.sorted { $0.score > $1.score }
+    }
+
+    /// 沿父进程链向上找终端或 IDE。只看组外的祖先，最多 8 层，防止异常的父子环。
+    static func startedFromDevHost(_ procs: [ProcessSample], inGroup pids: Set<Int32>,
+                                   byPID: [Int32: ProcessSample]) -> Bool {
+        for p in procs where !pids.contains(p.ppid) {
+            var current = p.ppid
+            for _ in 0..<8 {
+                guard current > 1, let parent = byPID[current] else { break }
+                if ProcessClassifier.isDevHost(executableName: parent.name, path: parent.path) { return true }
+                current = parent.ppid
+            }
+        }
+        return false
     }
 }
 

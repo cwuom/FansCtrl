@@ -24,7 +24,7 @@ public struct SmartSelector: Sendable {
     public var downgradeDwell: Double = 45
 
     public private(set) var current: FanProfile = .quiet
-    public private(set) var reason: String = "初始化"
+    public private(set) var reason: String = String(localized: "初始化")
     public private(set) var loadAverage: Double?
     private var pending: (profile: FanProfile, reason: String, since: Double)?
     private var lastTime: Double?
@@ -45,12 +45,12 @@ public struct SmartSelector: Sendable {
     public static func candidate(load: Double, onBattery: Bool, thermal: ThermalLevel, quietFirst: Bool) -> (FanProfile, String) {
         if quietFirst {
             // 静音优先：始终在静音类档位内选择，过热由曲线安全阀兜底
-            return load >= 0.5 ? (.quiet, "静音优先 · 负载较高") : (.library, "静音优先")
+            return load >= 0.5 ? (.quiet, String(localized: "静音优先 · 负载较高")) : (.library, String(localized: "静音优先"))
         }
-        if thermal >= .serious { return (.performance, "系统热压力\(thermal.displayName)") }
-        if load >= 0.6 { return onBattery ? (.balanced, "高负载 · 电池供电") : (.performance, "持续高负载") }
-        if load <= 0.2 { return onBattery ? (.library, "低负载 · 电池供电") : (.quiet, "低负载") }
-        return (.balanced, "中等负载")
+        if thermal >= .serious { return (.performance, String(localized: "系统热压力\(thermal.displayName)")) }
+        if load >= 0.6 { return onBattery ? (.balanced, String(localized: "高负载 · 电池供电")) : (.performance, String(localized: "持续高负载")) }
+        if load <= 0.2 { return onBattery ? (.library, String(localized: "低负载 · 电池供电")) : (.quiet, String(localized: "低负载")) }
+        return (.balanced, String(localized: "中等负载"))
     }
 
     public mutating func step(_ input: SmartInputs) -> FanProfile {

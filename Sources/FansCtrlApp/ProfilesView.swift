@@ -37,7 +37,7 @@ struct ProfilesView: View {
                 Text("智能").font(.title3.weight(.semibold))
                 Text(FanProfile.smart.summary).font(.callout).foregroundStyle(.secondary)
                 if selected {
-                    Text("当前：\(status.activeProfile.displayName) · \(status.smartReason ?? "")")
+                    Text("当前：\(status.activeProfile.displayName) · \(DaemonMessage.localized(status.smartReason ?? ""))")
                         .font(.caption)
                         .foregroundStyle(Palette.profile(status.activeProfile))
                 }

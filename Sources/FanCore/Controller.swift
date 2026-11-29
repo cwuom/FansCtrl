@@ -7,10 +7,10 @@ public enum ThermalLevel: Int, Codable, Sendable, Comparable {
 
     public var displayName: String {
         switch self {
-        case .nominal: return "正常"
-        case .fair: return "略高"
-        case .serious: return "较高"
-        case .critical: return "危急"
+        case .nominal: return String(localized: "正常")
+        case .fair: return String(localized: "略高")
+        case .serious: return String(localized: "较高")
+        case .critical: return String(localized: "危急")
         }
     }
 }
@@ -37,15 +37,15 @@ public enum ControlState: String, Codable, Sendable {
 
     public var displayName: String {
         switch self {
-        case .system: return "系统控制"
-        case .manual: return "按档位调速"
-        case .capped: return "静音封顶中"
-        case .suppressed: return "强力压制中"
-        case .released: return "过热保护：已交还系统"
-        case .emergency: return "紧急降温：满速"
-        case .sensorFault: return "传感器异常：已交还系统"
-        case .paused: return "暂停（睡眠/唤醒）"
-        case .unsupported: return "本机不支持手动控制"
+        case .system: return String(localized: "系统控制")
+        case .manual: return String(localized: "按档位调速")
+        case .capped: return String(localized: "静音封顶中")
+        case .suppressed: return String(localized: "强力压制中")
+        case .released: return String(localized: "过热保护：已交还系统")
+        case .emergency: return String(localized: "紧急降温：满速")
+        case .sensorFault: return String(localized: "传感器异常：已交还系统")
+        case .paused: return String(localized: "暂停（睡眠/唤醒）")
+        case .unsupported: return String(localized: "本机不支持手动控制")
         }
     }
 }

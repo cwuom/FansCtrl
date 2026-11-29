@@ -109,8 +109,9 @@ final class StatusModel {
             updateCountdown()
             record(s)
         case .failure(IPCError.io(let m)) where surfaceErrors:
-            // 旧版服务不认识新命令时给出可操作的提示
-            message = m.contains("未知命令") ? "后台服务版本过旧，不支持此功能，请先更新后台服务" : m
+            // 旧版服务不认识新命令时给出可操作的提示；“未知命令”是后台服务返回的原文
+            let outdated = m.contains("未知命令") // l10n-ignore
+            message = outdated ? String(localized: "后台服务版本过旧，不支持此功能，请先更新后台服务") : DaemonMessage.localized(m)
             await perform(.status)
         case .failure(let error as IPCError):
             switch error {
@@ -164,7 +165,7 @@ final class StatusModel {
     func installService() {
         do {
             try ServiceInstaller.run(script: "install")
-            message = "后台服务已安装并更新到最新版本"
+            message = String(localized: "后台服务已安装并更新到最新版本")
         } catch {
             message = "\(error)"
         }
@@ -174,7 +175,7 @@ final class StatusModel {
     func uninstallService() {
         do {
             try ServiceInstaller.run(script: "uninstall")
-            message = "后台服务已卸载，风扇已交还系统"
+            message = String(localized: "后台服务已卸载，风扇已交还系统")
             status = nil
         } catch {
             message = "\(error)"
@@ -186,7 +187,7 @@ final class StatusModel {
         do {
             if enabled { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
         } catch {
-            message = "登录项设置失败：\(error.localizedDescription)"
+            message = String(localized: "登录项设置失败：\(error.localizedDescription)")
         }
         launchAtLogin = SMAppService.mainApp.status == .enabled
     }

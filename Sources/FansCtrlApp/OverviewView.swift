@@ -21,7 +21,7 @@ struct OverviewView: View {
             // 自带玻璃外观，不再套一层卡片
             SuppressControl(model: model, status: status)
             HistoryCard(history: model.history, maxRPM: status.fans.map(\.maxRPM).max() ?? 6000)
-            if let note = status.lastError { NoticeRow(text: note) }
+            if let note = status.lastError { NoticeRow(text: DaemonMessage.localized(note)) }
             if let m = model.message { NoticeRow(text: m, tint: .blue) }
         }
     }
@@ -77,7 +77,7 @@ struct OverviewView: View {
                         .foregroundStyle(Palette.profile(status.activeProfile))
                 }
             }
-            Text(profile == .smart ? (status.smartReason ?? "") : profile.summary)
+            Text(profile == .smart ? DaemonMessage.localized(status.smartReason ?? "") : profile.summary)
                 .font(.callout)
                 .foregroundStyle(.secondary)
             Text(status.activeProfile.strategyDetail(for: status.fans))
@@ -108,10 +108,10 @@ struct OverviewView: View {
 }
 
 struct CardTitle: View {
-    let text: String
+    let text: LocalizedStringKey
     let symbol: String
 
-    init(_ text: String, symbol: String) {
+    init(_ text: LocalizedStringKey, symbol: String) {
         self.text = text
         self.symbol = symbol
     }

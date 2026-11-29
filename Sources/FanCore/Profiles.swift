@@ -11,25 +11,25 @@ public enum FanProfile: String, Codable, CaseIterable, Sendable {
 
     public var displayName: String {
         switch self {
-        case .system: return "系统默认"
-        case .library: return "图书馆"
-        case .quiet: return "安静"
-        case .balanced: return "均衡"
-        case .performance: return "性能"
-        case .max: return "全速"
-        case .smart: return "智能"
+        case .system: return String(localized: "系统默认")
+        case .library: return String(localized: "图书馆")
+        case .quiet: return String(localized: "安静")
+        case .balanced: return String(localized: "均衡")
+        case .performance: return String(localized: "性能")
+        case .max: return String(localized: "全速")
+        case .smart: return String(localized: "智能")
         }
     }
 
     public var summary: String {
         switch self {
-        case .system: return "完全交给 macOS 控制"
-        case .library: return "转速封顶在近乎无声的区间，过热时自动放开"
-        case .quiet: return "低噪优先，留出更多散热余量"
-        case .balanced: return "比系统更早介入，噪音与温度折中"
-        case .performance: return "提前拉高转速，减少降频，适合渲染/编译"
-        case .max: return "风扇满速，临时快速降温"
-        case .smart: return "根据负载、电源和温度自动切换档位"
+        case .system: return String(localized: "完全交给 macOS 控制")
+        case .library: return String(localized: "转速封顶在近乎无声的区间，过热时自动放开")
+        case .quiet: return String(localized: "低噪优先，留出更多散热余量")
+        case .balanced: return String(localized: "比系统更早介入，噪音与温度折中")
+        case .performance: return String(localized: "提前拉高转速，减少降频，适合渲染/编译")
+        case .max: return String(localized: "风扇满速，临时快速降温")
+        case .smart: return String(localized: "根据负载、电源和温度自动切换档位")
         }
     }
 

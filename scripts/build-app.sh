@@ -22,6 +22,8 @@ cp Support/Info.plist "$APP/Contents/Info.plist"
 cp "$BIN/FansCtrlApp" "$APP/Contents/MacOS/FansCtrl"
 cp "$BIN/fanctld" "$BIN/fanctl" "$APP/Contents/MacOS/"
 cp Support/install.sh Support/uninstall.sh Support/AppIcon.icns "$APP/Contents/Resources/"
+# 界面文案：源码里的中文就是 key，英文译文在 en.lproj
+cp -R Support/en.lproj Support/zh-Hans.lproj "$APP/Contents/Resources/"
 chmod 755 "$APP/Contents/Resources/"*.sh
 # 图标由 scripts/make-icon.swift 生成并提交在 Support/ 中，构建时无需重新绘制
 

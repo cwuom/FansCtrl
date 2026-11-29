@@ -29,13 +29,13 @@ extension FanProfile {
         }
         switch ProfilePolicy.forProfile(self) {
         case .system:
-            return self == .smart ? "自动在 图书馆/安静/均衡/性能 间切换" : "不干预"
+            return self == .smart ? String(localized: "自动在 图书馆/安静/均衡/性能 间切换") : String(localized: "不干预")
         case .cap(let c):
-            return "封顶约 \(rpm(c))，过热自动放开"
+            return String(localized: "封顶约 \(rpm(c))，过热自动放开")
         case .curve(let curve):
-            return "\(Int(curve.handBackBelow ?? 0))°C 起主动调速"
+            return String(localized: "\(Int(curve.handBackBelow ?? 0))°C 起主动调速")
         case .full:
-            return "固定 \(rpm(1))"
+            return String(localized: "固定 \(rpm(1))")
         }
     }
 }
@@ -46,7 +46,7 @@ struct StateChip: View {
     var countdown: Int? = nil
 
     var body: some View {
-        Label(countdown.map { "强力压制 \($0) 秒" } ?? state.displayName,
+        Label(countdown.map { String(localized: "强力压制 \($0) 秒") } ?? state.displayName,
               systemImage: countdown == nil ? state.symbolName : ControlState.suppressed.symbolName)
             .monospacedDigit()
             .contentTransition(.numericText(countsDown: true))
@@ -121,7 +121,7 @@ struct FanGauge: View {
             Gauge(value: min(rpm, fan.maxRPM), in: 0...fan.maxRPM) {
                 Text("风扇")
             } currentValueLabel: {
-                Text(rpm < 1 ? "停" : String(format: "%.1fk", rpm / 1000))
+                Text(rpm < 1 ? String(localized: "停") : String(format: "%.1fk", rpm / 1000))
                     .font(.system(.caption, design: .rounded).weight(.semibold))
                     .monospacedDigit()
             }
@@ -236,7 +236,7 @@ struct ConnectionGate<Content: View>: View {
         case .notRunning:
             ServiceMissingView(model: model)
         case .denied:
-            NoticeRow(text: "后台服务拒绝了当前用户。只有当前登录在屏幕前的用户可以控制风扇。")
+            NoticeRow(text: String(localized: "后台服务拒绝了当前用户。只有当前登录在屏幕前的用户可以控制风扇。"))
         case .failed(let m):
             NoticeRow(text: m)
         }
