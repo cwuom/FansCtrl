@@ -10,6 +10,8 @@
 
 FansCtrl 用来控制 Apple Silicon 和 Intel Mac 的风扇。有主窗口（概览、温度和转速曲线、档位、设置）和菜单栏面板两个入口。界面用的是原生 SwiftUI，macOS 26 及以上用 Liquid Glass，macOS 15 上换成普通的 Material 材质。
 
+界面有英文和简体中文，默认跟随系统语言。想单独给 FansCtrl 换语言，在 App 的“设置 → 通用 → 界面语言”里选，然后点“立即重新打开”。这和“系统设置 → 通用 → 语言与地区 → 应用程序”是同一个设置，改哪边都行。
+
 - 需要 macOS 15 或更高版本。
 - 在 MacBook Pro M5（Mac17,2）上实际跑过：可以手动接管风扇，全速档测到 6574 RPM。
 - Intel 机型是照着 SMC 规范适配的，有单测，但还没在真机上跑过。
@@ -47,6 +49,19 @@ FansCtrl 用来控制 Apple Silicon 和 Intel Mac 的风扇。有主窗口（概
 fanctl suppress        # 开启
 fanctl suppress off    # 提前结束
 ```
+
+## 资源与端口
+
+给长时间不关机的 Mac 用。
+
+- “资源”页检查内存压力、交换、磁盘剩余和连续运行天数，找出后台一直占 CPU、内存持续增长、没有窗口却占着内存、主程序退出后还残留的进程。辅助进程归到所属 App 下面。
+- 每组进程都有大类（开发、服务、日常、工具、系统、其他）和具体用途，比如集成开发环境、开发服务器、数据库、浏览器。从终端或 IDE 里启动的都算开发。列表上方的条形图显示各类占了多少内存，点某一类就只看这一类。
+- “端口与服务”页列出所有在监听的 TCP 和 UDP 端口，显示进程、PID、用途、运行时长，以及谁能访问：仅本机、指定网卡，还是同一网络下的所有设备。
+- 本机 Web 服务的识别方式是向每个本地 TCP 端口发一次 `GET /`，读取状态码、页面标题和服务器类型。能认出常见的开发服务器（Vite、Next.js、Django、Flask、Jupyter、Ollama 等），并显示它所在的项目目录。Redis、PostgreSQL 这类不走 HTTP 的端口不会发送。探测不走系统代理、不跟随跳转、不带 Cookie，也可以关掉。
+- 端口查询：输入端口号，看是谁在占用；被占用时给出附近的空闲端口。
+- 运行超过一天的开发服务会标出来，这类服务经常是忘了关。
+
+当前用户的进程还能看到命令行和工作目录，可以直接结束；结束前会核对 PID 是否还是原来那个进程。root 和其他用户的进程来自 `netstat`，只显示名称和 PID。
 
 ## 安全机制
 
@@ -139,7 +154,8 @@ dry-run 输出里，“下发”列是守护进程打算写入的转速，“SMC
 
 ```
 Sources/CSMC        AppleSMC 用户态客户端（C，保证 80 字节结构布局）
-Sources/FanCore     SMC 编解码、机型探测、档位策略、控制器、智能选档、IPC 协议
+Sources/FanCore     SMC 编解码、机型探测、档位策略、控制器、智能选档、IPC 协议，
+                    进程分析与分类、端口扫描、Web 服务探测
 Sources/fanctld     root 守护进程：控制循环、socket 服务、睡眠和信号处理
 Sources/fanctl      命令行工具
 Sources/FansCtrlApp 主窗口和菜单栏面板（SwiftUI、Swift Charts、Liquid Glass）

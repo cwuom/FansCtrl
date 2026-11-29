@@ -10,7 +10,7 @@
 
 FansCtrl controls the fans on Apple Silicon and Intel Macs. You get a main window (overview, temperature and RPM charts, profiles, settings) and a menu bar panel. The UI is built with stock SwiftUI and uses Liquid Glass on macOS 26 and later; on macOS 15 it falls back to the regular materials.
 
-The app's interface is only available in Simplified Chinese for now.
+The interface comes in English and Simplified Chinese and follows your system language by default. To pick one for FansCtrl only, use Settings → General → Language in the app and click Reopen Now. It's the same setting as System Settings → General → Language & Region → Applications, so changing either one works.
 
 - Requires macOS 15 or later.
 - Tested on a MacBook Pro M5 (Mac17,2). Manual fan control works there, and the Max profile measured 6574 RPM.
@@ -49,6 +49,19 @@ For when the fans suddenly get loud, say you started a build in the library. Sup
 fanctl suppress        # start
 fanctl suppress off    # stop early
 ```
+
+## Resources and ports
+
+These are for Macs that stay on for days.
+
+- The Resources page checks memory pressure, swap, free disk and days since the last restart. It also flags processes that keep using CPU in the background, keep growing, hold memory without a window, or were left behind after their app quit. Helper processes are grouped under their app.
+- Each process group gets a category (Development, Services, Everyday, Tools, System, Other) and a purpose such as IDE, dev server, database or browser. Anything started from a terminal or an IDE counts as development. A bar above the list shows how much memory each category uses; click a category to filter.
+- The Ports & Services page lists listening TCP and UDP ports with the process, PID, purpose, uptime and who can reach the port: this Mac only, one interface, or every device on the network.
+- Local web services are found by sending one `GET /` to each local TCP port and reading the status, page title and server. Common dev servers (Vite, Next.js, Django, Flask, Jupyter, Ollama and others) are recognized, and the project folder they run in is shown. Ports that don't speak HTTP, such as Redis and PostgreSQL, are skipped. The probe ignores the system proxy, doesn't follow redirects and sends no cookies. You can turn it off.
+- Port lookup: type a port number to see who is using it. If it's taken, you get the nearest free port.
+- Dev servers that have been running for more than a day are highlighted, since they're often forgotten.
+
+For your own processes you also get the command line and working directory, and you can end them. FansCtrl checks that the PID still belongs to the same process before ending it. Processes owned by root or other users come from `netstat` and show only the name and PID.
 
 ## Safety
 
@@ -141,7 +154,8 @@ In dry-run status output, the "下发" column is the RPM the daemon would write,
 
 ```
 Sources/CSMC        AppleSMC user-space client (C, keeps the 80-byte struct layout)
-Sources/FanCore     SMC encoding, model detection, profile policies, controller, Smart selector, IPC protocol
+Sources/FanCore     SMC encoding, model detection, profile policies, controller, Smart selector, IPC protocol,
+                    process analysis and categories, port scanning, web service probe
 Sources/fanctld     root daemon: control loop, socket server, sleep and signal handling
 Sources/fanctl      command-line tool
 Sources/FansCtrlApp main window and menu bar panel (SwiftUI, Swift Charts, Liquid Glass)
