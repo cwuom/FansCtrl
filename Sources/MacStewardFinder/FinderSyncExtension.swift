@@ -50,9 +50,10 @@ final class ExtensionCore {
     static let shared = ExtensionCore()
 
     private var payload: FinderPayload
-    private let renderer: MenuRendererBox = MenuRendererBox()
-    /// 生成菜单那一刻的选中内容；点击时访达的选择可能已经变了
-    private var lastContext: (items: [String], container: String?, kind: MenuKind)?
+    /// 最近几次生成的菜单：每个菜单带着自己的动作表和生成那一刻的选中内容，
+    /// 点击时按 tag 找到所属的菜单，不会把旧菜单的点击套到新菜单的选区上
+    private var menus: [(renderer: MenuRenderer, items: [String], container: String?, kind: MenuKind)] = []
+    private var nextTag = 1
     private var launching = false
     private static let cacheKey = "payload"
     /// 主程序没运行时，启动它并等端口出现的最长时间；超时的请求丢弃，避免很久以后突然执行
@@ -125,28 +126,35 @@ final class ExtensionCore {
                                   runtime: payload.runtime)
         let nodes = MenuBuilder.build(config: payload.config, context: context, strings: payload.strings)
         guard !nodes.isEmpty else { return nil }
-        lastContext = (selected.map(\.path), container, menuKind)
-        let r = MenuRenderer(config: payload.config)
-        renderer.current = r
-        return r.menu(for: nodes, target: target, action: #selector(MacStewardFinderSync.performMenuAction(_:)))
+        let r = MenuRenderer(config: payload.config, firstTag: nextTag)
+        let menu = r.menu(for: nodes, target: target, action: #selector(MacStewardFinderSync.performMenuAction(_:)))
+        nextTag += max(r.actions.count, 1)
+        if nextTag > 1_000_000 { nextTag = 1 }
+        menus.append((r, selected.map(\.path), container, menuKind))
+        if menus.count > 6 { menus.removeFirst(menus.count - 6) }
+        return menu
     }
 
     func perform(tag: Int) {
-        guard let r = renderer.current, r.actions.indices.contains(tag), let ctx = lastContext else { return }
-        let request = FinderRequest(action: r.actions[tag], items: ctx.items, container: ctx.container, kind: ctx.kind)
-        send(request)
+        guard let entry = menus.last(where: { $0.renderer.action(forTag: tag) != nil }),
+              let action = entry.renderer.action(forTag: tag) else { return }
+        send(FinderRequest(action: action, items: entry.items, container: entry.container, kind: entry.kind))
     }
 
     // MARK: - 发送
 
+    /// 在后台串行队列发送：主程序繁忙时发送最多等 2 秒，不能卡住访达等待菜单的主线程
+    private static let sendQueue = DispatchQueue(label: "com.macsteward.finder.send")
+
     private func send(_ request: FinderRequest) {
-        if FinderMessagePort.send(request) { return }
-        // 端口不存在说明主程序没在运行：启动它，等端口出现后再发
-        launchApp()
-        let deadline = Date().addingTimeInterval(Self.launchTimeout)
-        Task { @MainActor in
+        let timeout = Self.launchTimeout
+        Self.sendQueue.async {
+            if FinderMessagePort.send(request) { return }
+            // 端口不存在说明主程序没在运行：启动它，等端口出现后再发（同一请求的 id 不变，主程序会去重）
+            DispatchQueue.main.async { MainActor.assumeIsolated { ExtensionCore.shared.launchApp() } }
+            let deadline = Date().addingTimeInterval(timeout)
             while Date() < deadline {
-                try? await Task.sleep(for: .milliseconds(250))
+                Thread.sleep(forTimeInterval: 0.25)
                 if FinderMessagePort.send(request) { return }
             }
         }
@@ -167,8 +175,3 @@ final class ExtensionCore {
     }
 }
 
-/// 保存最近一次生成菜单的渲染器，点击时用它把 tag 换回动作
-@MainActor
-final class MenuRendererBox {
-    var current: MenuRenderer?
-}

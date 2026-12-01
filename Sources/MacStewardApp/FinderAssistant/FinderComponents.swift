@@ -217,3 +217,24 @@ enum FinderPanels {
         return panel.runModal() == .OK ? panel.urls : []
     }
 }
+
+/// 对话框图标：圆角渐变底加白色符号，和设置页的图标风格一致，用来代替默认的 App 图标
+@MainActor
+enum AlertIcon {
+    static func symbol(_ name: String, color: NSColor) -> NSImage {
+        let side: CGFloat = 64
+        return ImageRaster.make(size: NSSize(width: side, height: side)) { rect in
+            let inset = rect.insetBy(dx: 4, dy: 4)
+            let shape = NSBezierPath(roundedRect: inset, xRadius: 15, yRadius: 15)
+            let top = color.blended(withFraction: 0.18, of: .white) ?? color
+            let bottom = color.blended(withFraction: 0.12, of: .black) ?? color
+            NSGradient(starting: top, ending: bottom)?.draw(in: shape, angle: -90)
+            let config = NSImage.SymbolConfiguration(pointSize: 28, weight: .semibold)
+                .applying(.init(paletteColors: [.white]))
+            guard let glyph = NSImage(systemSymbolName: name, accessibilityDescription: nil)?.withSymbolConfiguration(config)
+            else { return }
+            let g = glyph.size
+            glyph.draw(in: NSRect(x: rect.midX - g.width / 2, y: rect.midY - g.height / 2, width: g.width, height: g.height))
+        }
+    }
+}

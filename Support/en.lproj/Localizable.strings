@@ -787,3 +787,6 @@
 "双击查看详细信息" = "Double-click for details";
 "总大小" = "Total size";
 "显示简介" = "Get Info";
+"修饰键右键、新建后自动重命名需要。列表里已打开却仍显示未授权时，点授权会清掉旧版本留下的无效记录" = "Needed for modifier-click and rename after creating. If the list shows it on but it still says not allowed, Allow clears the stale entry left by an older version";
+"处理桌面、文稿、下载等受保护的文件夹时不再逐个询问。系统不会自动列出本 App，需要点列表下方的 + 添加，或把访达里选中的 MacSteward 拖进去" = "Stops the prompts for protected folders such as Desktop, Documents and Downloads. macOS doesn't list the app by itself: click + below the list, or drag in MacSteward, which is selected in Finder";
+"添加…" = "Add…";

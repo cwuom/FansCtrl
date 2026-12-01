@@ -21,7 +21,7 @@ final class FinderActionRunner {
         do {
             switch request.action {
             case .tool(let tool): try await run(tool, items: items, targets: targets, container: container)
-            case .newFile(let id): try newFile(id, folder: creationFolder(items: items, container: container))
+            case .newFile(let id): try await newFile(id, folder: creationFolder(items: items, container: container))
             case .open(let id): try await open(with: id, targets: targets)
             case .copyTo(let id): try await send(items, to: id, move: false)
             case .moveTo(let id): try await send(items, to: id, move: true)
@@ -167,15 +167,19 @@ final class FinderActionRunner {
                 AuxWindows.present(DiskUsageView(root: folder), title: String(localized: "磁盘占用"), size: NSSize(width: 620, height: 640))
             }
         case .permanentDelete:
+            let identities = items.map(FileIdentity.init)
             if option != .deleteDirectly {
                 let names = items.prefix(3).map { "“\($0.lastPathComponent)”" }.joined(separator: String(localized: "、"))
                 let more = items.count > 3 ? String(localized: " 等 \(items.count) 个项目") : ""
                 guard confirm(title: String(localized: "立即删除\(names)\(more)？"),
                               message: String(localized: "此操作不经过废纸篓，删除后无法恢复。"),
-                              action: String(localized: "删除"), destructive: true) else { return }
+                              action: String(localized: "删除"), destructive: true,
+                              icon: AlertIcon.symbol("trash.fill", color: .systemRed)) else { return }
             }
-            try FileOperations.deletePermanently(items)
-            FinderHUD.show(.success, String(localized: "已删除 \(items.count) 个项目"), symbol: "trash.fill")
+            // 确认框开着的时候文件可能被同步工具替换，只删除用户确认时看到的那些
+            let unchanged = zip(items, identities).filter { url, id in id != nil && FileIdentity(url) == id }.map(\.0)
+            try FileOperations.deletePermanently(unchanged)
+            FinderHUD.show(.success, String(localized: "已删除 \(unchanged.count) 个项目"), symbol: "trash.fill")
         }
     }
 
@@ -198,11 +202,14 @@ final class FinderActionRunner {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd HH.mm.ss"
         let name = String(localized: "截屏 \(formatter.string(from: Date())).png")
-        let dest = FileNaming.uniqueURL(in: folder, name: name)
-        // -i 交互式框选（按空格切换窗口截图），Esc 取消时不会生成文件
-        _ = try await ProcessRunner.run("/usr/sbin/screencapture", ["-i", "-o", dest.path], timeout: 600)
-        if FileManager.default.fileExists(atPath: dest.path) {
+        // -i 交互式框选（按空格切换窗口截图），Esc 取消时不会生成文件，此时临时文件不存在，直接结束
+        do {
+            _ = try await FileOperations.writeThenPublish(name: name, in: folder) { tmp in
+                _ = try await ProcessRunner.run("/usr/sbin/screencapture", ["-i", "-o", tmp.path], timeout: 600)
+            }
             FinderHUD.show(.success, String(localized: "截图已保存"), symbol: "camera.viewfinder")
+        } catch CocoaError.fileNoSuchFile {
+            return
         }
     }
 
@@ -225,12 +232,16 @@ final class FinderActionRunner {
         }
         guard confirm(title: String(localized: "有 \(denied.count) 个项目属于其他用户"),
                       message: String(localized: "需要管理员授权，为当前用户添加读写权限（访问控制列表），不会改变文件的所有者。"),
-                      action: String(localized: "授权…"), destructive: false) else { return }
+                      action: String(localized: "授权…"), destructive: false,
+                      icon: AlertIcon.symbol("lock.open.fill", color: .systemOrange)) else { return }
         let user = NSUserName()
         let rule = "user:\(user) allow read,write,append,delete,add_file,add_subdirectory,delete_child,readattr,writeattr,readextattr,writeextattr,file_inherit,directory_inherit"
-        let paths = Set(urls.filter { u in denied.contains { $0.path.hasPrefix(u.path) } }.map(\.path))
+        // 只对含有失败项目的那几个选中项提权，按路径层级判断，避免 /a/b 把 /a/bc 也算进去
+        let paths = Set(urls.filter { u in
+            denied.contains { $0.path == u.path || $0.path.hasPrefix(u.path + "/") }
+        }.map(\.path))
         let command = paths.map { "/bin/chmod -R +a \(PathFormat.shellQuoted(rule)) \(PathFormat.shellQuoted($0))" }.joined(separator: " && ")
-        try runAppleScript("do shell script \(appleScriptString(command)) with administrator privileges")
+        guard try runAppleScript("do shell script \(appleScriptString(command)) with administrator privileges") else { return }
         FinderHUD.show(.success, String(localized: "已授予写入权限"), symbol: "checkmark.shield")
     }
 
@@ -265,15 +276,16 @@ final class FinderActionRunner {
 
     // MARK: - 新建文件
 
-    private func newFile(_ id: String, folder: URL) throws {
+    private func newFile(_ id: String, folder: URL) async throws {
         guard let template = config.newFile.templates.first(where: { $0.id == id }) else { return }
         var name: String?
         if template.fileExtension.isEmpty {
             guard let input = askText(title: String(localized: "新建文件"), message: String(localized: "输入文件名，包括后缀，例如 notes.md"),
-                                      placeholder: String(localized: "未命名.txt")) else { return }
+                                      placeholder: String(localized: "未命名.txt"),
+                                      icon: AlertIcon.symbol("doc.badge.plus", color: .systemBlue)) else { return }
             name = input
         }
-        let url = try TemplateFactory.create(template: template, named: name, in: folder)
+        let url = try await TemplateFactory.create(template: template, named: name, in: folder)
         if config.newFile.playSound { NSSound(named: "Pop")?.play() }
         if config.newFile.autoOpen {
             NSWorkspace.shared.open(url)
@@ -284,8 +296,9 @@ final class FinderActionRunner {
 
     /// 在访达里选中新文件并按回车进入重命名。发送按键需要辅助功能权限，没有时只选中
     private func startRename(_ url: URL) {
-        try? runAppleScript("tell application id \"com.apple.finder\" to select (POSIX file \(appleScriptString(url.path)) as alias)")
-        guard AXIsProcessTrusted(), let finder = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first
+        // 没选中新文件就不能按回车，否则会对访达里原本选中的别的项目开始重命名
+        let selected = (try? runAppleScript("tell application id \"com.apple.finder\" to select (POSIX file \(appleScriptString(url.path)) as alias)")) ?? false
+        guard selected, AXIsProcessTrusted(), let finder = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first
         else { return }
         Task {
             try? await Task.sleep(for: .milliseconds(250))
@@ -314,18 +327,15 @@ final class FinderActionRunner {
             // 终端和 iTerm2 自带“在此文件夹开新窗口/新标签页”的系统服务：shell 直接在目标文件夹启动，
             // 不用先开一个默认目录的 shell 再执行 cd，也不依赖 AppleScript 里的“当前窗口”
             let service = Self.terminalService(opener.id, tab: opener.mode == .newTab)
-            var opened = 0
-            for folder in urls where Self.performService(service, path: folder.path) { opened += 1 }
-            if opened == urls.count {
-                if let bundle = Bundle(url: app)?.bundleIdentifier {
-                    NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first?.activate()
-                }
-                return
+            let failed = urls.filter { !Self.performService(service, path: $0.path) }
+            if failed.count < urls.count, let bundle = Bundle(url: app)?.bundleIdentifier {
+                NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first?.activate()
             }
-            // 服务被用户在“键盘 > 服务”里关掉时回退：让 App 直接打开文件夹（新窗口）
+            guard !failed.isEmpty else { return }
+            // 服务被用户在“键盘 > 服务”里关掉时回退：只把没打开的文件夹交给 App 直接打开（新窗口）
             let config = NSWorkspace.OpenConfiguration()
             config.activates = true
-            _ = try await NSWorkspace.shared.open(Array(urls.dropFirst(opened)), withApplicationAt: app, configuration: config)
+            _ = try await NSWorkspace.shared.open(failed, withApplicationAt: app, configuration: config)
         case "warp":
             let action = opener.mode == .newTab ? "new_tab" : "new_window"
             var c = URLComponents(string: "warp://action/\(action)")!
@@ -385,7 +395,11 @@ final class FinderActionRunner {
     }
 
     private func paste(into folder: URL) throws {
-        let items = assistant.cutItems.filter { (try? $0.checkResourceIsReachable()) == true || isSymlink($0) }
+        // 只移动剪切时的那个文件；原位置已经换成别的文件（同名新文件）就不动它
+        let items = assistant.cutItems.filter { url in
+            guard let recorded = assistant.cutIdentities[url] else { return false }
+            return FileIdentity(url) == recorded
+        }
         guard !items.isEmpty else {
             assistant.setCut([])
             throw ActionError.message(String(localized: "剪切的项目已经不在原来的位置"))
@@ -407,9 +421,6 @@ final class FinderActionRunner {
         FinderHUD.show(.success, String(localized: "已移动 \(moved) 个项目"), symbol: "doc.on.clipboard")
     }
 
-    private func isSymlink(_ url: URL) -> Bool {
-        (try? url.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) == true
-    }
 
     // MARK: - 文件夹图标
 
@@ -428,21 +439,24 @@ final class FinderActionRunner {
 
     // MARK: - 对话框
 
-    private func confirm(title: String, message: String, action: String, destructive: Bool) -> Bool {
+    private func confirm(title: String, message: String, action: String, destructive: Bool, icon: NSImage) -> Bool {
         NSApp.activate()
         let alert = NSAlert()
+        alert.icon = icon
         alert.messageText = title
         alert.informativeText = message
-        alert.alertStyle = destructive ? .critical : .warning
+        // 不用 .critical：它会画系统的黄色警告三角，再把自定义图标叠在角上；危险操作靠红色按钮和红色图标表达
+        alert.alertStyle = .warning
         let button = alert.addButton(withTitle: action)
         button.hasDestructiveAction = destructive
         alert.addButton(withTitle: String(localized: "取消"))
         return alert.runModal() == .alertFirstButtonReturn
     }
 
-    private func askText(title: String, message: String, placeholder: String) -> String? {
+    private func askText(title: String, message: String, placeholder: String, icon: NSImage) -> String? {
         NSApp.activate()
         let alert = NSAlert()
+        alert.icon = icon
         alert.messageText = title
         alert.informativeText = message
         let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 280, height: 24))
@@ -464,6 +478,7 @@ final class FinderActionRunner {
     private func askPassword(for archive: URL) -> String? {
         NSApp.activate()
         let alert = NSAlert()
+        alert.icon = AlertIcon.symbol("key.fill", color: .systemIndigo)
         alert.messageText = String(localized: "“\(archive.lastPathComponent)”需要密码")
         alert.informativeText = String(localized: "输入解压密码")
         let field = NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
@@ -501,12 +516,15 @@ func appleScriptString(_ s: String) -> String {
     "\"" + s.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
 }
 
+/// 执行 AppleScript。用户在授权框里点了取消返回 false（不算错误，但调用方不能当成成功）
 @MainActor
-func runAppleScript(_ source: String) throws {
+@discardableResult
+func runAppleScript(_ source: String) throws -> Bool {
     var error: NSDictionary?
     NSAppleScript(source: source)?.executeAndReturnError(&error)
     if let error {
-        if (error[NSAppleScript.errorNumber] as? Int) == -128 { return }
+        if (error[NSAppleScript.errorNumber] as? Int) == -128 { return false }
         throw ActionError.message(error[NSAppleScript.errorMessage] as? String ?? String(localized: "脚本执行失败"))
     }
+    return true
 }

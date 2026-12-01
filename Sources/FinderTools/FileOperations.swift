@@ -17,6 +17,22 @@ public enum FileOperationError: Error, LocalizedError {
     }
 }
 
+/// 文件身份：卷 + 文件编号。路径相同但文件被替换后身份会变，用来确认操作的还是用户当初选的那个文件
+public struct FileIdentity: Equatable, Sendable {
+    let volume: String
+    let file: String
+
+    public init?(_ url: URL) {
+        // URL 会缓存资源值，不清掉就读到文件被替换之前的身份
+        var fresh = url
+        fresh.removeAllCachedResourceValues()
+        guard let v = try? fresh.resourceValues(forKeys: [.volumeIdentifierKey, .fileResourceIdentifierKey]),
+              let vol = v.volumeIdentifier, let file = v.fileResourceIdentifier else { return nil }
+        volume = "\(vol)"
+        self.file = "\(file)"
+    }
+}
+
 /// 文件整理类操作。同名时一律自动改名（“名称 2”），不会覆盖已有文件。
 public enum FileOperations {
     // MARK: - 拷贝 / 移动
@@ -57,6 +73,24 @@ public enum FileOperations {
             if entryURL(item).deletingLastPathComponent().path == target.path { return nil }
             if isInside(target, of: item) { throw FileOperationError.intoItself(item.lastPathComponent) }
             return try publish(name: item.lastPathComponent, in: folder, fileManager: fm) { try fm.moveItem(at: item, to: $0) }
+        }
+    }
+
+    /// 先在 folder 里的隐藏临时位置生成内容，完成后再以不覆盖的方式改成正式名字。
+    /// 生成过程中别人占了同名也不会被覆盖；失败只清理本次的临时文件
+    /// 在调用方的隔离域里执行（#isolation），主线程调用时 write 也在主线程，不需要 Sendable
+    public static func writeThenPublish(name: String, in folder: URL, fileManager fm: FileManager = .default,
+                                        isolation: isolated (any Actor)? = #isolation,
+                                        _ write: (URL) async throws -> Void) async throws -> URL {
+        let ext = FileNaming.split(name).ext
+        let tmp = folder.appendingPathComponent(".macsteward-\(UUID().uuidString)" + (ext.isEmpty ? "" : "." + ext))
+        do {
+            try await write(tmp)
+            guard fm.fileExists(atPath: tmp.path) else { throw CocoaError(.fileNoSuchFile) }
+            return try publish(name: name, in: folder, fileManager: fm) { try fm.moveItem(at: tmp, to: $0) }
+        } catch {
+            try? fm.removeItem(at: tmp)
+            throw error
         }
     }
 

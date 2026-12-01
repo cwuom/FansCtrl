@@ -81,6 +81,15 @@ public struct ToolItem: Codable, Equatable, Sendable, Identifiable {
     }
 
     public var tool: ToolID? { ToolID(rawValue: id) }
+
+    /// 选项值不认识（比如新版本加的选项）时只丢掉选项，不让整个工具列表解码失败
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        enabled = try c.decodeIfPresent(Bool.self, forKey: .enabled) ?? false
+        title = try? c.decodeIfPresent(String.self, forKey: .title)
+        option = try? c.decodeIfPresent(ToolOption.self, forKey: .option)
+    }
 }
 
 public struct OpenerItem: Codable, Equatable, Sendable, Identifiable {
@@ -101,6 +110,15 @@ public struct OpenerItem: Codable, Equatable, Sendable, Identifiable {
     }
 
     public var builtin: BuiltinOpener? { BuiltinOpener.find(id) }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        enabled = try c.decodeIfPresent(Bool.self, forKey: .enabled) ?? false
+        title = try? c.decodeIfPresent(String.self, forKey: .title)
+        mode = (try? c.decodeIfPresent(OpenMode.self, forKey: .mode)) ?? .standard
+        appPath = try? c.decodeIfPresent(String.self, forKey: .appPath)
+    }
 }
 
 /// 发送到 / 常用目录里的一个文件夹
@@ -372,6 +390,24 @@ public struct FinderConfig: Codable, Equatable, Sendable {
     }
 
     public func tool(_ id: ToolID) -> ToolItem? { tools.first { $0.id == id.rawValue } }
+
+    /// 当前设置是否允许执行这个动作。主程序收到请求时再核对一次：
+    /// 关掉的功能、关掉的工具、已删除的模板或文件夹，即使旧菜单或别的进程发来请求也不执行
+    public func allows(_ action: ActionRef) -> Bool {
+        switch action {
+        case .openSettings: return true
+        case _ where !enabled: return false
+        case .tool(let t): return isEnabled(t)
+        case .newFile(let id): return newFile.templates.contains { $0.id == id && $0.enabled }
+        case .open(let id): return openers.contains { $0.id == id && $0.enabled }
+        case .copyTo(let id): return copyToEnabled && (id.isEmpty || sendToFolders.contains { $0.id == id })
+        case .moveTo(let id): return moveToEnabled && (id.isEmpty || sendToFolders.contains { $0.id == id })
+        case .favorite(let id): return favoritesEnabled && favorites.contains { $0.id == id }
+        case .folderIcon(let id): return folderIconsEnabled && folderIcons.contains { $0.id == id }
+        case .resetFolderIcon: return folderIconsEnabled
+        case .paste: return isEnabled(.cut)
+        }
+    }
 
     public func isEnabled(_ id: ToolID) -> Bool { tool(id)?.enabled ?? false }
 

@@ -7,6 +7,8 @@ import AppKit
 @MainActor
 public final class MenuRenderer {
     public private(set) var actions: [ActionRef] = []
+    /// 本菜单第一个菜单项的 tag。每个菜单用不重叠的 tag 区间，点击旧菜单时不会对上新菜单的动作
+    public let firstTag: Int
     private let presets: [String: FolderIconPreset]
     private var cache: [String: NSImage] = [:]
     /// 访达会把扩展菜单里的图片当成普通位图显示（模板图不会自动反色），所以按当前外观自己上色
@@ -14,7 +16,8 @@ public final class MenuRenderer {
 
     public static let iconSize: CGFloat = 16
 
-    public init(config: FinderConfig, appearance: NSAppearance? = nil) {
+    public init(config: FinderConfig, firstTag: Int = 0, appearance: NSAppearance? = nil) {
+        self.firstTag = firstTag
         presets = Dictionary(config.folderIcons.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         let match = (appearance ?? NSApp?.effectiveAppearance ?? NSAppearance.currentDrawing())
             .bestMatch(from: [.aqua, .darkAqua])
@@ -36,7 +39,7 @@ public final class MenuRenderer {
             case .item(let entry):
                 let item = NSMenuItem(title: entry.title, action: action, keyEquivalent: "")
                 item.target = target
-                item.tag = actions.count
+                item.tag = firstTag + actions.count
                 item.image = image(for: entry.icon)
                 item.isEnabled = true
                 actions.append(entry.action)
@@ -49,6 +52,12 @@ public final class MenuRenderer {
             }
         }
         return menu
+    }
+
+    /// tag 属于本菜单时返回对应动作
+    public func action(forTag tag: Int) -> ActionRef? {
+        let i = tag - firstTag
+        return actions.indices.contains(i) ? actions[i] : nil
     }
 
     public func image(for icon: MenuIcon) -> NSImage? {

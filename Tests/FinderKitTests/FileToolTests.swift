@@ -267,7 +267,7 @@ final class TempDir {
     func officeDocumentsAreValidPackages(_ ext: String) async throws {
         let t = try TempDir()
         let item = TemplateItem(id: ext, enabled: true, fileExtension: ext)
-        let url = try TemplateFactory.create(template: item, in: t.url)
+        let url = try await TemplateFactory.create(template: item, in: t.url)
         #expect(url.lastPathComponent == String(localized: "未命名") + ".\(ext)")
         let r = try await ProcessRunner.run("/usr/bin/unzip", ["-t", url.path], timeout: 30)
         #expect(r.succeeded)
@@ -284,24 +284,24 @@ final class TempDir {
     }
 
     @MainActor
-    @Test func customNameKeepsItsExtension() throws {
+    @Test func customNameKeepsItsExtension() async throws {
         let t = try TempDir()
         let custom = TemplateItem(id: BuiltinTemplate.customID, enabled: true, fileExtension: "")
-        #expect(try TemplateFactory.create(template: custom, named: "notes.md", in: t.url).lastPathComponent == "notes.md")
+        #expect(try await TemplateFactory.create(template: custom, named: "notes.md", in: t.url).lastPathComponent == "notes.md")
         let txt = TemplateItem(id: "txt", enabled: true, fileExtension: "txt")
-        #expect(try TemplateFactory.create(template: txt, named: "todo", in: t.url).lastPathComponent == "todo.txt")
-        let again = try TemplateFactory.create(template: txt, named: "todo", in: t.url)
+        #expect(try await TemplateFactory.create(template: txt, named: "todo", in: t.url).lastPathComponent == "todo.txt")
+        let again = try await TemplateFactory.create(template: txt, named: "todo", in: t.url)
         #expect(again.lastPathComponent == "todo 2.txt")
     }
 
     @MainActor
-    @Test func scriptsAreExecutableAndImagesReadable() throws {
+    @Test func scriptsAreExecutableAndImagesReadable() async throws {
         let t = try TempDir()
-        let sh = try TemplateFactory.create(template: TemplateItem(id: "sh", enabled: true, fileExtension: "sh"), in: t.url)
+        let sh = try await TemplateFactory.create(template: TemplateItem(id: "sh", enabled: true, fileExtension: "sh"), in: t.url)
         #expect(FileManager.default.isExecutableFile(atPath: sh.path))
-        let psd = try TemplateFactory.create(template: TemplateItem(id: "psd", enabled: true, fileExtension: "psd"), in: t.url)
+        let psd = try await TemplateFactory.create(template: TemplateItem(id: "psd", enabled: true, fileExtension: "psd"), in: t.url)
         #expect(CGImageSourceCreateWithURL(psd as CFURL, nil).flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) } != nil)
-        let ai = try TemplateFactory.create(template: TemplateItem(id: "ai", enabled: true, fileExtension: "ai"), in: t.url)
+        let ai = try await TemplateFactory.create(template: TemplateItem(id: "ai", enabled: true, fileExtension: "ai"), in: t.url)
         #expect(CGPDFDocument(ai as CFURL)?.numberOfPages == 1)
     }
 }

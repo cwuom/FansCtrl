@@ -21,39 +21,23 @@ public enum ImageConverter {
         let image = try loadOriented(source)
         let dir = source.deletingLastPathComponent()
         let base = FileNaming.split(source.lastPathComponent).base
-        switch target {
-        case .jpeg:
-            let dest = FileNaming.uniqueURL(in: dir, name: base + ".jpg")
-            try write(flattened(image), type: .jpeg, to: dest, quality: quality, metadataFrom: source)
-            return dest
-        case .png:
-            let dest = FileNaming.uniqueURL(in: dir, name: base + ".png")
-            try write(image, type: .png, to: dest, quality: nil, metadataFrom: source)
-            return dest
-        case .heic:
-            let dest = FileNaming.uniqueURL(in: dir, name: base + ".heic")
-            try write(image, type: .heic, to: dest, quality: quality, metadataFrom: source)
-            return dest
-        case .webp:
-            let dest = FileNaming.uniqueURL(in: dir, name: base + ".webp")
-            try await writeWebP(image, to: dest, quality: quality)
-            return dest
-        case .icns:
-            let dest = FileNaming.uniqueURL(in: dir, name: base + ".icns")
-            let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("macsteward-\(UUID().uuidString).iconset")
-            defer { try? FileManager.default.removeItem(at: tmp) }
-            try writeMacIconset(image, to: tmp)
-            let r = try await ProcessRunner.run("/usr/bin/iconutil", ["-c", "icns", "-o", dest.path, tmp.path], timeout: 120)
-            guard r.succeeded else { throw ImageConvertError.writeFailed(r.errorSummary) }
-            return dest
-        case .macIconset:
-            let dest = FileNaming.uniqueURL(in: dir, name: base + ".iconset")
-            try writeMacIconset(image, to: dest)
-            return dest
-        case .iosIconset:
-            let dest = FileNaming.uniqueURL(in: dir, name: base + ".appiconset")
-            try writeIOSIconset(image, to: dest)
-            return dest
+        // 结果先写到隐藏的临时位置，完成后再改成正式名字，生成期间别人占了同名也不会被覆盖
+        let name = base + "." + target.fileExtension
+        return try await FileOperations.writeThenPublish(name: name, in: dir) { dest in
+            switch target {
+            case .jpeg: try write(flattened(image), type: .jpeg, to: dest, quality: quality, metadataFrom: source)
+            case .png: try write(image, type: .png, to: dest, quality: nil, metadataFrom: source)
+            case .heic: try write(image, type: .heic, to: dest, quality: quality, metadataFrom: source)
+            case .webp: try await writeWebP(image, to: dest, quality: quality)
+            case .icns:
+                let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("macsteward-\(UUID().uuidString).iconset")
+                defer { try? FileManager.default.removeItem(at: tmp) }
+                try writeMacIconset(image, to: tmp)
+                let r = try await ProcessRunner.run("/usr/bin/iconutil", ["-c", "icns", "-o", dest.path, tmp.path], timeout: 120)
+                guard r.succeeded else { throw ImageConvertError.writeFailed(r.errorSummary) }
+            case .macIconset: try writeMacIconset(image, to: dest)
+            case .iosIconset: try writeIOSIconset(image, to: dest)
+            }
         }
     }
 

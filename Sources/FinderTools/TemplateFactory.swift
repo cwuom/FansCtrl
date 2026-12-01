@@ -21,7 +21,7 @@ public enum TemplateError: Error, LocalizedError {
 public enum TemplateFactory {
     /// 在 directory 里新建文件，返回实际路径（自动避开重名）
     @MainActor
-    public static func create(template: TemplateItem, named name: String? = nil, in directory: URL) throws -> URL {
+    public static func create(template: TemplateItem, named name: String? = nil, in directory: URL) async throws -> URL {
         let ext = template.fileExtension
         let finalName: String
         if let name {
@@ -31,15 +31,18 @@ public enum TemplateFactory {
         } else {
             finalName = FileNaming.join(String(localized: "未命名"), ext.isEmpty ? "txt" : ext)
         }
-        let dest = FileNaming.uniqueURL(in: directory, name: finalName)
-
-        if let source = template.sourcePath {
-            guard FileManager.default.fileExists(atPath: source) else { throw TemplateError.sourceMissing(source) }
-            try FileManager.default.copyItem(at: URL(fileURLWithPath: source), to: dest)
-            return dest
+        if let source = template.sourcePath, !FileManager.default.fileExists(atPath: source) {
+            throw TemplateError.sourceMissing(source)
         }
-        try write(extension: dest.pathExtension.lowercased(), to: dest)
-        return dest
+        let contentType = FileNaming.split(finalName).ext.lowercased()
+        // 先生成到隐藏的临时文件，完成后再改成正式名字，不会覆盖期间被别人占用的同名文件
+        return try await FileOperations.writeThenPublish(name: finalName, in: directory) { tmp in
+            if let source = template.sourcePath {
+                try FileManager.default.copyItem(at: URL(fileURLWithPath: source), to: tmp)
+            } else {
+                try write(extension: contentType, to: tmp)
+            }
+        }
     }
 
     @MainActor

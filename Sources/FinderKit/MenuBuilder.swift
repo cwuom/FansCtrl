@@ -206,12 +206,15 @@ public enum MenuBuilder {
     private static func folderSection(config: FinderConfig, selection: [MenuItemInfo], strings: MenuStrings,
                                       icon: (MenuIcon) -> MenuIcon) -> [MenuNode] {
         var nodes: [MenuNode] = []
-        if !selection.isEmpty, !config.sendToFolders.isEmpty {
+        if !selection.isEmpty {
+            // 文件夹列表清空了也保留“其他位置…”，只是不再加分隔线
             func targets(_ make: (String) -> ActionRef) -> [MenuNode] {
-                config.sendToFolders.map {
+                let presets: [MenuNode] = config.sendToFolders.map {
                     .item(MenuEntry(title: $0.displayTitle, icon: icon(.file($0.expandedPath)), action: make($0.id)))
-                } + [.separator, .item(MenuEntry(title: strings["menu.otherFolder"], icon: icon(.symbol("folder.badge.questionmark")),
-                                                 action: make("")))]
+                }
+                let other = MenuNode.item(MenuEntry(title: strings["menu.otherFolder"], icon: icon(.symbol("folder.badge.questionmark")),
+                                                    action: make("")))
+                return presets.isEmpty ? [other] : presets + [.separator, other]
             }
             if config.copyToEnabled {
                 nodes.append(.submenu(title: strings["menu.copyTo"], icon: icon(.symbol("doc.on.doc")),

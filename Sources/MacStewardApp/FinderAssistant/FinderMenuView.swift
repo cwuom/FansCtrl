@@ -333,17 +333,13 @@ struct FinderGeneralTab: View {
         FinderCard(title: "权限", subtitle: "按需授权，不给也能使用大部分功能") {
             VStack(spacing: 10) {
                 SettingRow(symbol: "internaldrive", color: .gray, title: "完全磁盘访问权限",
-                           detail: "处理桌面、文稿、下载等受保护的文件夹时不再逐个询问") {
-                    Button("打开设置…") { SystemSettingsLink.open("Privacy_AllFiles") }
+                           detail: "处理桌面、文稿、下载等受保护的文件夹时不再逐个询问。系统不会自动列出本 App，需要点列表下方的 + 添加，或把访达里选中的 MacSteward 拖进去") {
+                    PermissionState(granted: assistant.fullDiskAccess, action: "添加…") { assistant.requestFullDiskAccess() }
                 }
                 Divider()
                 SettingRow(symbol: "accessibility", color: .blue, title: "辅助功能",
-                           detail: "修饰键右键、新建后自动重命名需要") {
-                    if assistant.accessibilityTrusted {
-                        Label("已授权", systemImage: "checkmark.circle.fill").foregroundStyle(.green).font(.callout)
-                    } else {
-                        Button("授权…") { assistant.requestAccessibility() }
-                    }
+                           detail: "修饰键右键、新建后自动重命名需要。列表里已打开却仍显示未授权时，点授权会清掉旧版本留下的无效记录") {
+                    PermissionState(granted: assistant.accessibilityTrusted, action: "授权…") { assistant.requestAccessibility() }
                 }
                 Divider()
                 SettingRow(symbol: "gearshape.2", color: .purple, title: "自动化",
@@ -351,6 +347,21 @@ struct FinderGeneralTab: View {
                     Button("打开设置…") { SystemSettingsLink.open("Privacy_Automation") }
                 }
             }
+        }
+    }
+}
+
+/// 已授权显示绿色勾，未授权显示按钮
+private struct PermissionState: View {
+    let granted: Bool
+    let action: LocalizedStringKey
+    let perform: () -> Void
+
+    var body: some View {
+        if granted {
+            Label("已授权", systemImage: "checkmark.circle.fill").foregroundStyle(.green).font(.callout)
+        } else {
+            Button(action, action: perform)
         }
     }
 }

@@ -142,33 +142,41 @@ final class HotMenuMonitor: NSObject {
     }
 
     @objc private func menuAction(_ sender: NSMenuItem) {
-        guard let r = renderer, r.actions.indices.contains(sender.tag), let ctx = context else { return }
-        let request = FinderRequest(action: r.actions[sender.tag], items: ctx.items, container: ctx.container, kind: ctx.kind)
+        guard let r = renderer, let action = r.action(forTag: sender.tag), let ctx = context else { return }
+        let request = FinderRequest(action: action, items: ctx.items, container: ctx.container, kind: ctx.kind)
         Task { await FinderAssistant.shared.runner.perform(request) }
     }
 
-    /// 通过 Apple 事件读取访达当前的选中项和所在文件夹
+    /// 通过 Apple 事件读取访达当前的选中项和所在文件夹。
+    /// 用列表逐项返回而不是拼成一段文字：文件名里可以有换行，按行拆分会把一个路径拆成几个
     static func finderSelection() -> (items: [String], container: String?) {
         let source = """
-        tell application id "com.apple.finder"
-            set out to ""
-            try
-                set out to POSIX path of (insertion location as alias)
-            end try
-            set out to out & linefeed
-            repeat with i in (selection as alias list)
-                set out to out & POSIX path of i & linefeed
-            end repeat
-            return out
-        end tell
+        with timeout of 3 seconds
+            tell application id "com.apple.finder"
+                set loc to ""
+                try
+                    set loc to POSIX path of (insertion location as alias)
+                end try
+                set paths to {}
+                repeat with i in (selection as alias list)
+                    set end of paths to POSIX path of i
+                end repeat
+                return {loc, paths}
+            end tell
+        end timeout
         """
         var error: NSDictionary?
-        guard let text = NSAppleScript(source: source)?.executeAndReturnError(&error).stringValue else { return ([], nil) }
-        var lines = text.components(separatedBy: "\n")
-        let container = lines.isEmpty ? nil : lines.removeFirst()
-        let items = lines.filter { !$0.isEmpty }.map { $0.count > 1 && $0.hasSuffix("/") ? String($0.dropLast()) : $0 }
-        let folder = container.flatMap { $0.isEmpty ? nil : ($0.count > 1 && $0.hasSuffix("/") ? String($0.dropLast()) : $0) }
-        return (items, folder)
+        guard let result = NSAppleScript(source: source)?.executeAndReturnError(&error), error == nil,
+              result.numberOfItems == 2 else { return ([], nil) }
+        func trimmed(_ p: String) -> String { p.count > 1 && p.hasSuffix("/") ? String(p.dropLast()) : p }
+        let loc = result.atIndex(1)?.stringValue ?? ""
+        var items: [String] = []
+        if let list = result.atIndex(2), list.numberOfItems > 0 {
+            for i in 1...list.numberOfItems {
+                if let p = list.atIndex(i)?.stringValue, !p.isEmpty { items.append(trimmed(p)) }
+            }
+        }
+        return (items, loc.isEmpty ? nil : trimmed(loc))
     }
 }
 

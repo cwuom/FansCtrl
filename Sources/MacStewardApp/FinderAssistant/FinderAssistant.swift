@@ -17,6 +17,8 @@ final class FinderAssistant {
     private(set) var runtime = RuntimeState()
     /// 剪切中的项目，在目标文件夹右键“移到这里”时移动
     private(set) var cutItems: [URL] = []
+    /// 剪切时每个项目的文件身份（同一卷上的文件编号），粘贴前核对，原位置被换成别的文件时不移动
+    @ObservationIgnored private(set) var cutIdentities: [URL: FileIdentity] = [:]
     /// nil 表示还没检测
     private(set) var extensionEnabled: Bool?
     /// 一键开启的进度和结果
@@ -32,12 +34,15 @@ final class FinderAssistant {
         case failed(String)
     }
     private(set) var accessibilityTrusted = AXIsProcessTrusted()
+    private(set) var fullDiskAccess = FinderAssistant.hasFullDiskAccess()
+    @ObservationIgnored private var permissionWatch: Task<Void, Never>?
 
     @ObservationIgnored private(set) lazy var runner = FinderActionRunner(assistant: self)
     @ObservationIgnored let hotMenu = HotMenuMonitor()
     @ObservationIgnored private var saveTask: Task<Void, Never>?
     @ObservationIgnored private var started = false
     @ObservationIgnored private var requestPort: FinderMessagePort.Server?
+    @ObservationIgnored private var handledRequests = Set<String>()
 
     private init() {
         config = Self.loadConfig()
@@ -56,9 +61,12 @@ final class FinderAssistant {
     static var iconsDirectory: URL { supportDirectory.appendingPathComponent("FolderIcons", isDirectory: true) }
 
     static func loadConfig() -> FinderConfig {
-        guard let data = try? Data(contentsOf: configURL),
-              let c = try? JSONDecoder().decode(FinderConfig.self, from: data) else { return FinderConfig() }
-        return c
+        guard let data = try? Data(contentsOf: configURL) else { return FinderConfig() }
+        if let c = try? JSONDecoder().decode(FinderConfig.self, from: data) { return c }
+        // 读不懂的配置（比如被手动改坏）先另存一份，避免下次保存时把它覆盖掉
+        let backup = configURL.deletingPathExtension().appendingPathExtension("broken-\(Int(Date().timeIntervalSince1970)).json")
+        try? FileManager.default.copyItem(at: configURL, to: backup)
+        return FinderConfig()
     }
 
     // MARK: - 启动
@@ -81,12 +89,17 @@ final class FinderAssistant {
         }
         refreshRuntime()
         registerExtension()
-        hotMenu.apply(config.hotMenu)
+        applyHotMenu()
         broadcast()
         Task { await refreshExtensionStatus() }
     }
 
     private func receive(_ request: FinderRequest) {
+        // 扩展里可能还留着旧菜单，或者有别的进程发来请求：按此刻的设置再核对一次
+        guard config.allows(request.action) else { return }
+        // 扩展发送失败会重试，同一个请求只执行一次
+        guard handledRequests.insert(request.id).inserted else { return }
+        if handledRequests.count > 200 { handledRequests.removeAll() }
         Task { await runner.perform(request) }
     }
 
@@ -94,7 +107,7 @@ final class FinderAssistant {
 
     private func scheduleSave() {
         saveTask?.cancel()
-        hotMenu.apply(config.hotMenu)
+        applyHotMenu()
         saveTask = Task {
             // 连续修改（比如拖动排序、输入名称）合并成一次写盘和广播
             try? await Task.sleep(for: .milliseconds(250))
@@ -116,6 +129,11 @@ final class FinderAssistant {
     }
 
     func resetToDefaults() { config = FinderConfig() }
+
+    /// 总开关关闭时备用呼出也停用，不再拦截任何右键或中键
+    func applyHotMenu() {
+        hotMenu.apply(config.enabled ? config.hotMenu : HotMenuSettings())
+    }
 
     /// 把最新设置和实时状态发给访达扩展
     func broadcast() {
@@ -163,6 +181,7 @@ final class FinderAssistant {
 
     func setCut(_ items: [URL]) {
         cutItems = items
+        cutIdentities = Dictionary(items.compactMap { u in FileIdentity(u).map { (u, $0) } }, uniquingKeysWith: { a, _ in a })
         refreshRuntime()
     }
 
@@ -182,14 +201,20 @@ final class FinderAssistant {
             .map { String($0.timeIntervalSince1970) } ?? ""
         let key = "finderExtensionStamp"
         let changed = UserDefaults.standard.string(forKey: key) != stamp
-        UserDefaults.standard.set(stamp, forKey: key)
         Task.detached {
             _ = try? await ProcessRunner.run("/usr/bin/pluginkit", ["-a", url.path], timeout: 15)
-            guard changed, await MainActor.run(body: { FIFinderSyncController.isExtensionEnabled }) else { return }
+            guard changed else { return }
+            guard await MainActor.run(body: { FIFinderSyncController.isExtensionEnabled }) else {
+                // 扩展没启用时无需重载，之后用户打开开关会走完整的开启流程
+                UserDefaults.standard.set(stamp, forKey: key)
+                return
+            }
             let id = FinderIPC.extensionBundleID
             _ = try? await ProcessRunner.run("/usr/bin/pluginkit", ["-e", "ignore", "-i", id], timeout: 15)
             try? await Task.sleep(for: .milliseconds(800))
-            _ = try? await ProcessRunner.run("/usr/bin/pluginkit", ["-e", "use", "-i", id], timeout: 15)
+            let r = try? await ProcessRunner.run("/usr/bin/pluginkit", ["-e", "use", "-i", id], timeout: 15)
+            // 重新启用成功才记下版本标记；失败的话下次启动还会再试
+            if r?.succeeded == true { UserDefaults.standard.set(stamp, forKey: key) }
         }
     }
 
@@ -274,15 +299,61 @@ final class FinderAssistant {
         FIFinderSyncController.showExtensionManagementInterface()
     }
 
+    /// 申请辅助功能权限。
+    ///
+    /// App 是 ad-hoc 签名，系统按代码哈希记录授权；每个新版本的哈希都不同，旧版本留下的授权
+    /// 在列表里显示为已打开，对新版本却无效。所以先清掉本 App 的旧记录，再让系统重新询问。
     func requestAccessibility() {
-        // kAXTrustedCheckOptionPrompt 是 C 全局变量，Swift 6 视为不安全的共享状态，直接用它的字符串值
-        let key = "AXTrustedCheckOptionPrompt"
-        accessibilityTrusted = AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
+        guard !AXIsProcessTrusted() else {
+            refreshAccessibility()
+            return
+        }
+        Task {
+            _ = try? await ProcessRunner.run("/usr/bin/tccutil", ["reset", "Accessibility", FinderIPC.appBundleID], timeout: 10)
+            // kAXTrustedCheckOptionPrompt 是 C 全局变量，Swift 6 视为不安全的共享状态，直接用它的字符串值
+            _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
+            SystemSettingsLink.open("Privacy_Accessibility")
+            watchPermissions()
+        }
+    }
+
+    /// 完全磁盘访问不能弹窗申请，只能让用户把 App 加进列表：打开设置页，同时在访达里选中本 App 方便拖进去
+    func requestFullDiskAccess() {
+        Task {
+            // 同样先清掉旧版本留下的无效记录，免得列表里显示已打开却不生效
+            _ = try? await ProcessRunner.run("/usr/bin/tccutil", ["reset", "SystemPolicyAllFiles", FinderIPC.appBundleID], timeout: 10)
+            SystemSettingsLink.open("Privacy_AllFiles")
+            NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL])
+            watchPermissions()
+        }
+    }
+
+    /// 用户在系统设置里打开开关后立即反映到界面，不用切回 App 才更新
+    private func watchPermissions() {
+        permissionWatch?.cancel()
+        permissionWatch = Task {
+            for _ in 0..<120 {
+                try? await Task.sleep(for: .seconds(1))
+                if Task.isCancelled { return }
+                let ax = AXIsProcessTrusted(), fda = Self.hasFullDiskAccess()
+                if ax != accessibilityTrusted { refreshAccessibility() }
+                if fda != fullDiskAccess { fullDiskAccess = fda }
+            }
+        }
+    }
+
+    /// 读得到系统 TCC 数据库就说明有完全磁盘访问权限（没有权限时 open 直接失败）
+    nonisolated static func hasFullDiskAccess() -> Bool {
+        let fd = open("/Library/Application Support/com.apple.TCC/TCC.db", O_RDONLY)
+        guard fd >= 0 else { return false }
+        close(fd)
+        return true
     }
 
     func refreshAccessibility() {
         accessibilityTrusted = AXIsProcessTrusted()
-        hotMenu.apply(config.hotMenu)
+        fullDiskAccess = Self.hasFullDiskAccess()
+        applyHotMenu()
     }
 }
 
