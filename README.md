@@ -4,11 +4,11 @@
 
 <h1 align="center">MacSteward</h1>
 
-<p align="center">Situational fan control for your Mac, plus a watch on memory, processes, ports and local services.</p>
+<p align="center">Situational fan control for your Mac, plus a watch on memory, processes, ports and local services, and a Finder context menu.</p>
 
 <p align="center">English | <a href="README.zh-CN.md">简体中文</a></p>
 
-MacSteward controls the fans on Apple Silicon and Intel Macs: quiet in the library, early cooling under heavy load. It also keeps an eye on the things that pile up on a Mac that stays on for days, such as memory, leftover processes and forgotten dev servers. You get a main window (overview, resources, ports and services, profiles, settings) and a menu bar panel. The UI is built with stock SwiftUI and uses Liquid Glass on macOS 26 and later; on macOS 15 it falls back to the regular materials.
+MacSteward controls the fans on Apple Silicon and Intel Macs: quiet in the library, early cooling under heavy load. It also keeps an eye on the things that pile up on a Mac that stays on for days, such as memory, leftover processes and forgotten dev servers, and it adds a set of file tools to Finder's context menu. You get a main window (overview, resources, ports and services, Finder menu, profiles, settings) and a menu bar panel. The UI is built with stock SwiftUI and uses Liquid Glass on macOS 26 and later; on macOS 15 it falls back to the regular materials.
 
 The interface comes in English and Simplified Chinese and follows your system language by default. To pick one for MacSteward only, use Settings → General → Language in the app and click Reopen Now. It's the same setting as System Settings → General → Language & Region → Applications, so changing either one works.
 
@@ -62,6 +62,29 @@ These are for Macs that stay on for days.
 - Dev servers that have been running for more than a day are highlighted, since they're often forgotten.
 
 For your own processes you also get the command line and working directory, and you can end them. MacSteward checks that the PID still belongs to the same process before ending it. Processes owned by root or other users come from `netstat` and show only the name and PID.
+
+## Finder menu
+
+MacSteward ships a Finder Sync extension that adds items to the context menu in Finder and on the desktop. Turn on the switch on the Finder Menu page in the app. It registers and enables the extension with `pluginkit`, then waits until Finder has actually loaded it before it reports "On". If Finder doesn't pick it up, the page offers to relaunch Finder. You can also enable it in System Settings → General → Login Items & Extensions. The menu uses monochrome SF Symbols like the system menus; Open With items show the app's own icon.
+
+What's in it:
+
+- New File: plain text, Markdown, Word, Excel, PowerPoint, WPS, Pages, Numbers, Keynote, HTML, JSON, Python, shell scripts, PSD, AI and more. Office files are real empty documents, not renamed empty files. Pages, Numbers and Keynote documents are created by the apps themselves, so they only show up when those apps are installed. Any file can be added as a template.
+- Open in Terminal, iTerm2, Ghostty, Warp, VS Code, Cursor, Zed, Xcode, Sublime Text and the JetBrains IDEs. Only installed apps appear, and you can add any other app. Terminal and iTerm2 can open a new window or a new tab.
+- Copy To / Move To a list of folders, Favorites, Cut and Move Here. Name clashes get "name 2" instead of overwriting.
+- Tools: file info with MD5/SHA-1/SHA-256, copy path or name, new folder with the file's name, dissolve folder, alias on desktop, AirDrop, print, set as desktop picture, pin an image to the screen, screenshot into the current folder, hide or unhide items, show or hide extensions and hidden files, lock and unlock, grant write access, fix garbled file names, Delete Immediately (asks first by default).
+- Images: convert to JPEG, PNG, HEIC, WebP and ICNS, or make a Mac `.iconset` or an iOS `AppIcon.appiconset`. Output goes next to the original.
+- Archives: compress to ZIP or 7z, extract zip, 7z, rar, tar, gz, bz2 and xz. Zip files are written with the UTF-8 name flag so Chinese file names survive on Windows. Extracting fixes names from Windows zips that come out garbled.
+- Folder icons: tinted system folders with an embossed symbol, or your own image.
+- Disk usage: sizes of everything inside a folder, with drill-down.
+
+The default menu is short: New File, Open in App and More on the background; Open in App, More and Move To on a file. Items that only apply to certain files stay on the first level when they show up, so image conversion appears for images, Extract Here for archives and Dissolve Folder for folders. Everything can be turned on or off, renamed and reordered, and the settings page has a live preview of the menu.
+
+Finder doesn't show extension menus in iCloud Drive, OneDrive and other file provider folders. For those, turn on the middle-click menu or the modifier + right-click menu; both act on Finder's current selection. Modifier + right-click needs Accessibility access so it can stop Finder's own menu.
+
+How it works: the extension runs in the App Sandbox and only builds the menu. When you click an item it sends the action and the selected paths to the MacSteward app through a Mach message port, and the app does the work. The extension's entitlements allow it to look up that one port name, which other sandboxed apps can't do, so they can't send actions on its behalf. If the app isn't running, the extension launches it and retries. Settings are sent to the extension with a distributed notification and live in `~/Library/Application Support/MacSteward/FinderMenu.json`. After an update, the app reloads the extension once so Finder doesn't keep running the old one.
+
+WebP: ImageIO can read WebP but not write it. If `cwebp` or ImageMagick is installed, MacSteward uses it for lossy WebP. Otherwise it writes lossless WebP with its own encoder; a 6016×6016 photo takes about 3 seconds and ends up smaller than the PNG.
 
 ## Safety
 
@@ -146,6 +169,12 @@ Output goes to `build/`. The icon is drawn with CoreGraphics by `scripts/make-ic
 swift scripts/make-icon.swift build/icon && iconutil -c icns build/icon/AppIcon.iconset -o Support/AppIcon.icns
 ```
 
+The DMG window background (install hint, arrow, Gatekeeper tip) is drawn by `scripts/make-dmg-background.swift` and committed as `Support/dmg-background.tiff` with 1x and 2x images. `build-dmg.sh` lays out the window through Finder, so it needs Automation access to Finder the first time. If someone has "Prefer tabs when opening documents" set to Always, Finder opens the DMG as a tab and the window size from the DMG isn't used. To regenerate the background:
+
+```bash
+swift scripts/make-dmg-background.swift Support/dmg-background.tiff
+```
+
 To debug without writing to the SMC or running as root (the socket path has to be shorter than 104 bytes):
 
 ```bash
@@ -166,8 +195,12 @@ Sources/FanCore        SMC encoding, model detection, profile policies, controll
                        process analysis and categories, port scanning, web service probe
 Sources/stewardd       root daemon: control loop, socket server, sleep and signal handling
 Sources/steward        command-line tool
+Sources/FinderKit      Finder menu settings, menu builder and IPC messages, shared by the app and the extension
+Sources/FinderTools    file tools that run in the app: templates, image conversion, WebP encoder, zip writer,
+                       archives, garbled name repair, disk scan
+Sources/MacStewardFinder  Finder Sync extension, packaged as MacStewardFinder.appex by build-app.sh
 Sources/MacStewardApp  main window and menu bar panel (SwiftUI, Swift Charts, Liquid Glass)
-Support/               Info.plist, app icon, install/uninstall scripts
+Support/               Info.plist, extension plist and entitlements, app icon, install/uninstall scripts
 scripts/               build the app and DMG, generate the icon
 ```
 

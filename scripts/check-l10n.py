@@ -18,7 +18,8 @@ import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # stewardd 里只有发给 App 的固定提示用了 String(localized:)，命令行报错不提取
-MODULES = ("Sources/MacStewardApp/", "Sources/FanCore/", "Sources/stewardd/")
+MODULES = ("Sources/MacStewardApp/", "Sources/FanCore/", "Sources/stewardd/", "Sources/FinderKit/", "Sources/FinderTools/",
+           "Sources/MacStewardFinder/")
 STRICT = "Sources/MacStewardApp/"
 HAN = re.compile(r"[一-鿿]")
 LITERAL = re.compile(r'"(?:[^"\\]|\\.)*"')
@@ -58,7 +59,7 @@ def main():
         if HAN.search(k) and k not in en:
             problems.append(f"缺少英文译文: {k!r}")
 
-    for path in sorted(glob.glob(os.path.join(ROOT, STRICT, "*.swift"))):
+    for path in sorted(glob.glob(os.path.join(ROOT, STRICT, "**", "*.swift"), recursive=True)):
         rel = os.path.relpath(path, ROOT)
         for no, line in enumerate(open(path, encoding="utf-8"), 1):
             code = line.split("//")[0] if not line.lstrip().startswith("//") else ""

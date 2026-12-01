@@ -33,6 +33,27 @@ extension View {
     }
 }
 
+extension View {
+    /// 工具栏保持透明，让背景渐变延伸到标题栏下面；内容滚到标题栏下方时用一层材质模糊，
+    /// 并用渐变遮罩向下淡出，效果接近系统的柔和滚动边缘，不会出现生硬的分隔线
+    func titleBarEdgeBlur() -> some View {
+        toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+            .overlay(alignment: .top) {
+                GeometryReader { geo in
+                    Rectangle()
+                        .fill(.regularMaterial)
+                        .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.55),
+                                                     .init(color: .clear, location: 1)],
+                                             startPoint: .top, endPoint: .bottom))
+                        .frame(height: geo.safeAreaInsets.top + 18)
+                        .offset(y: -geo.safeAreaInsets.top)
+                }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+    }
+}
+
 /// 把相邻的玻璃元素放进同一容器，macOS 26 上它们会像液体一样融合、互相折射。
 struct GlassGroup<Content: View>: View {
     var spacing: CGFloat = 10

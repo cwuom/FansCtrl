@@ -4,10 +4,22 @@ import SwiftUI
 
 enum AppPreferences {
     static let showWindowOnLaunch = "showWindowOnLaunch"
+    /// 访达扩展为执行右键动作而拉起 App 时带这个参数，此时不弹主窗口
+    static let launchedForFinder = CommandLine.arguments.contains("--finder-request")
+}
+
+/// 右键助手要在 App 启动时就开始监听访达扩展的请求，不能等主窗口出现
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        MainActor.assumeIsolated {
+            FinderAssistant.shared.start()
+        }
+    }
 }
 
 @main
 struct MacStewardApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var model = StatusModel()
     @State private var resources = ResourceMonitor()
     @AppStorage(AppPreferences.showWindowOnLaunch) private var showWindowOnLaunch = true
@@ -25,7 +37,7 @@ struct MacStewardApp: App {
         }
         .defaultSize(width: 920, height: 680)
         .windowResizability(.contentMinSize)
-        .defaultLaunchBehavior(showWindowOnLaunch ? .presented : .suppressed)
+        .defaultLaunchBehavior(showWindowOnLaunch && !AppPreferences.launchedForFinder ? .presented : .suppressed)
 
         MenuBarExtra {
             PanelView(model: model, resources: resources)
@@ -41,7 +53,19 @@ struct MacStewardApp: App {
             }
             .accessibilityLabel(model.suppressCountdown.map { "MacSteward 强力压制中，剩余 \($0) 秒" } ?? "MacSteward 风扇控制")
             .task { await model.refresh() }
+            .background(MainWindowOpener())
         }
         .menuBarExtraStyle(.window)
+    }
+}
+
+/// 菜单栏图标一直存在，借它的环境拿到 openWindow，供右键菜单里的“设置”等非 SwiftUI 代码打开主窗口
+private struct MainWindowOpener: View {
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        Color.clear
+            .frame(width: 0, height: 0)
+            .onAppear { AppNavigation.shared.openMainWindow = { openWindow(id: MainWindow.id) } }
     }
 }

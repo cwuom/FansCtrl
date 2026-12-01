@@ -4,11 +4,11 @@
 
 <h1 align="center">MacSteward</h1>
 
-<p align="center">按场景调节 Mac 风扇，顺带照看内存、进程、端口和本地服务。</p>
+<p align="center">按场景调节 Mac 风扇，顺带照看内存、进程、端口和本地服务，并提供访达右键菜单。</p>
 
 <p align="center"><a href="README.md">English</a> | 简体中文</p>
 
-MacSteward 用来控制 Apple Silicon 和 Intel Mac 的风扇：图书馆里保持安静，高负载时提前散热。对常年不关机的 Mac，它也会留意慢慢堆起来的东西，比如内存、退出后残留的进程和忘了关的开发服务器。有主窗口（概览、资源、端口与服务、档位、设置）和菜单栏面板两个入口。界面用的是原生 SwiftUI，macOS 26 及以上用 Liquid Glass，macOS 15 上换成普通的 Material 材质。
+MacSteward 用来控制 Apple Silicon 和 Intel Mac 的风扇：图书馆里保持安静，高负载时提前散热。对常年不关机的 Mac，它也会留意慢慢堆起来的东西，比如内存、退出后残留的进程和忘了关的开发服务器。另外还在访达右键菜单里加了一组文件工具。有主窗口（概览、资源、端口与服务、右键助手、档位、设置）和菜单栏面板两个入口。界面用的是原生 SwiftUI，macOS 26 及以上用 Liquid Glass，macOS 15 上换成普通的 Material 材质。
 
 界面有英文和简体中文，默认跟随系统语言。想单独给 MacSteward 换语言，在 App 的“设置 → 通用 → 界面语言”里选，然后点“立即重新打开”。这和“系统设置 → 通用 → 语言与地区 → 应用程序”是同一个设置，改哪边都行。
 
@@ -62,6 +62,29 @@ steward suppress off   # 提前结束
 - 运行超过一天的开发服务会标出来，这类服务经常是忘了关。
 
 当前用户的进程还能看到命令行和工作目录，可以直接结束；结束前会核对 PID 是否还是原来那个进程。root 和其他用户的进程来自 `netstat`，只显示名称和 PID。
+
+## 右键助手
+
+MacSteward 带一个访达扩展（Finder Sync），在访达和桌面的右键菜单里加入一组功能。在 App 的“右键助手”页面打开开关即可：它用 `pluginkit` 注册并启用扩展，等访达确实加载了扩展才显示“已启用”；访达没有加载时会提示重新启动访达。也可以在“系统设置 → 通用 → 登录项与扩展”里打开。菜单图标用和系统菜单一致的单色 SF Symbol，“打开方式”显示 App 自己的图标。
+
+包含这些功能：
+
+- 新建文件：文本、Markdown、Word、Excel、PowerPoint、WPS、Pages、Numbers、Keynote、HTML、JSON、Python、Shell 脚本、PSD、AI 等。Office 文档是真正的空白文档，不是改了后缀的空文件。Pages、Numbers、Keynote 文档由对应的 App 生成，所以只在装了这些 App 时出现。任何文件都可以添加为模板。
+- 在终端、iTerm2、Ghostty、Warp、VS Code、Cursor、Zed、Xcode、Sublime Text 和 JetBrains 系列 IDE 中打开。只显示已安装的 App，也可以添加任意 App。终端和 iTerm2 可以选新窗口或新标签页。
+- 拷贝到 / 移动到指定文件夹、常用目录、剪切后“移到这里”。重名时自动改成“名称 2”，不会覆盖。
+- 工具：文件信息（含 MD5/SHA-1/SHA-256）、拷贝路径或名称、用文件名新建文件夹、解散文件夹、在桌面创建替身、隔空投送、打印、设为桌面墙纸、贴图到屏幕、截图到当前文件夹、隐藏或取消隐藏、显示或隐藏扩展名和隐藏文件、锁定和解锁、授予写入权限、修复乱码文件名、立即删除（默认先确认）。
+- 图片：转为 JPEG、PNG、HEIC、WebP、ICNS，或生成 Mac `.iconset` 和 iOS `AppIcon.appiconset`。结果放在原图旁边。
+- 压缩：压缩为 ZIP 或 7z，解压 zip、7z、rar、tar、gz、bz2、xz。生成的 zip 带 UTF-8 文件名标记，中文文件名在 Windows 上不会乱码；解压 Windows 打的 zip 时会自动修复乱码文件名。
+- 文件夹图标：给系统文件夹着色并压印符号，或者用自己的图片。
+- 磁盘占用：统计文件夹里每一项的大小，可以逐层点进去。
+
+默认菜单很短：空白处只有“新建文件”“在 App 中打开”“更多操作”，选中文件时是“在 App 中打开”“更多操作”“移动到”。只对特定文件出现的项目会直接放在第一层，比如选中图片时的图片转换、选中压缩包时的解压、选中文件夹时的解散文件夹。所有项目都可以开关、改名和排序，设置页有菜单的实时预览。
+
+访达不会在 iCloud 云盘、OneDrive 等文件提供程序目录里显示扩展菜单。在这些地方可以打开“鼠标中键点击”或“按住修饰键再右键”，两者都作用于访达当前选中的项目。修饰键右键需要辅助功能权限，用来拦下访达自己的菜单。
+
+实现方式：扩展运行在 App 沙盒里，只负责生成菜单。点击菜单项后，它通过 Mach 消息端口把动作和选中路径发给 MacSteward 主程序，由主程序执行。扩展的 entitlements 只允许它查找这一个端口名，其他沙盒 App 做不到，所以无法冒充扩展发送动作。主程序没在运行时扩展会先把它启动再重试。设置通过分布式通知发给扩展，保存在 `~/Library/Application Support/MacSteward/FinderMenu.json`。更新版本后主程序会让访达重新加载一次扩展，避免继续运行旧版本。
+
+关于 WebP：ImageIO 能读 WebP 但不能写。装了 `cwebp` 或 ImageMagick 时用它们生成有损 WebP；否则用内置编码器生成无损 WebP，6016×6016 的照片大约 3 秒，体积比 PNG 小。
 
 ## 安全机制
 
@@ -146,6 +169,12 @@ swift test
 swift scripts/make-icon.swift build/icon && iconutil -c icns build/icon/AppIcon.iconset -o Support/AppIcon.icns
 ```
 
+DMG 窗口的背景（安装提示、箭头、首次打开被拦截时的处理办法）由 `scripts/make-dmg-background.swift` 绘制，带 1x 和 2x 两种分辨率，提交在 `Support/dmg-background.tiff`。`build-dmg.sh` 通过访达排布窗口，第一次运行需要允许它控制访达。如果系统设置里“打开文稿时首选标签页”选的是“始终”，访达会把 DMG 作为标签页打开，不会用 DMG 里设定的窗口大小。重新生成背景：
+
+```bash
+swift scripts/make-dmg-background.swift Support/dmg-background.tiff
+```
+
 不写 SMC、不用 root 的调试方式（socket 路径要短于 104 字节）：
 
 ```bash
@@ -166,8 +195,12 @@ Sources/FanCore        SMC 编解码、机型探测、档位策略、控制器�
                        进程分析与分类、端口扫描、Web 服务探测
 Sources/stewardd       root 守护进程：控制循环、socket 服务、睡眠和信号处理
 Sources/steward        命令行工具
+Sources/FinderKit      右键助手的设置、菜单生成和 IPC 消息，App 和访达扩展共用
+Sources/FinderTools    在 App 里执行的文件工具：模板、图片转换、WebP 编码器、zip 写入、
+                       压缩解压、乱码修复、磁盘扫描
+Sources/MacStewardFinder  访达扩展，由 build-app.sh 打包成 MacStewardFinder.appex
 Sources/MacStewardApp  主窗口和菜单栏面板（SwiftUI、Swift Charts、Liquid Glass）
-Support/               Info.plist、App 图标、安装/卸载脚本
+Support/               Info.plist、扩展的 plist 和 entitlements、App 图标、安装/卸载脚本
 scripts/               构建 App 和 DMG、生成图标
 ```
 

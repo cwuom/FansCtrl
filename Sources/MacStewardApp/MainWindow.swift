@@ -3,7 +3,7 @@ import FanCore
 import SwiftUI
 
 enum MainSection: String, CaseIterable, Identifiable {
-    case overview, resources, network, profiles, service, about
+    case overview, resources, network, finder, profiles, service, about
 
     var id: Self { self }
 
@@ -12,6 +12,7 @@ enum MainSection: String, CaseIterable, Identifiable {
         case .overview: return String(localized: "概览")
         case .resources: return String(localized: "资源")
         case .network: return String(localized: "端口与服务")
+        case .finder: return String(localized: "右键助手")
         case .profiles: return String(localized: "档位")
         case .service: return String(localized: "设置")
         case .about: return String(localized: "关于")
@@ -23,6 +24,7 @@ enum MainSection: String, CaseIterable, Identifiable {
         case .overview: return "gauge.with.dots.needle.67percent"
         case .resources: return "memorychip"
         case .network: return "network"
+        case .finder: return "contextualmenu.and.cursorarrow"
         case .profiles: return "dial.high"
         case .service: return "gearshape"
         case .about: return "info.circle"
@@ -65,8 +67,7 @@ struct MainWindow: View {
                     }
                 }
             }
-            // 工具栏透明，让背景渐变延伸到标题栏下方，内容滚动时由系统做边缘渐隐
-            .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+            .titleBarEdgeBlur()
             .navigationTitle(section.title)
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
@@ -76,10 +77,17 @@ struct MainWindow: View {
         }
         .frame(minWidth: 760, minHeight: 540)
         .onAppear {
+            if let requested = AppNavigation.shared.requested {
+                section = requested
+                AppNavigation.shared.requested = nil
+            }
             model.beginObserving()
             // 主窗口打开时显示 Dock 图标，关闭后只保留菜单栏图标
             NSApplication.shared.setActivationPolicy(.regular)
             NSApplication.shared.activate()
+        }
+        .onChange(of: AppNavigation.shared.requested) { _, new in
+            if let new { section = new; AppNavigation.shared.requested = nil }
         }
         .onDisappear {
             model.endObserving()
@@ -96,6 +104,8 @@ struct MainWindow: View {
             ResourcesView(monitor: resources)
         case .network:
             NetworkView(monitor: resources)
+        case .finder:
+            FinderMenuView(assistant: .shared)
         case .profiles:
             ConnectionGate(model: model) { ProfilesView(model: model, status: $0) }
         case .service:

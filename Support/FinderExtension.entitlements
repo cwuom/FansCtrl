@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- 访达扩展必须运行在沙盒里；它只显示菜单，实际操作交给主程序 -->
+    <key>com.apple.security.app-sandbox</key>
+    <true/>
+    <!-- 允许查找主程序的请求端口（FinderMessagePort.name）。其他沙盒 App 没有这项权限，无法冒充扩展发请求 -->
+    <key>com.apple.security.temporary-exception.mach-lookup.global-name</key>
+    <array>
+        <string>com.macsteward.app.finder-request</string>
+    </array>
+</dict>
+</plist>
