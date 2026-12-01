@@ -175,6 +175,12 @@ The DMG window background (install hint, arrow, Gatekeeper tip) is drawn by `scr
 swift scripts/make-dmg-background.swift Support/dmg-background.tiff
 ```
 
+Signing: builds are ad-hoc signed by default. macOS records Accessibility, Full Disk Access and Automation grants against an ad-hoc app's code hash, which changes with every build, so each update looks like a new app and the grants have to be given again (the old entry stays switched on in System Settings but no longer applies; the Allow button in the app clears it first). To keep grants across updates, create a self-signed signing certificate once; `build-app.sh` picks it up automatically, or set `MACSTEWARD_SIGN_IDENTITY` to use another identity. Releases need to be signed with the same certificate every time, so back it up. It doesn't change Gatekeeper's first-launch warning, which only a paid Developer ID removes.
+
+```bash
+./scripts/make-signing-identity.sh
+```
+
 To debug without writing to the SMC or running as root (the socket path has to be shorter than 104 bytes):
 
 ```bash

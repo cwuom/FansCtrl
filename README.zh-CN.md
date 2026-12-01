@@ -175,6 +175,12 @@ DMG 窗口的背景（安装提示、箭头、首次打开被拦截时的处理�
 swift scripts/make-dmg-background.swift Support/dmg-background.tiff
 ```
 
+签名：默认是 ad-hoc 签名。对 ad-hoc 签名的 App，macOS 按代码哈希记录辅助功能、完全磁盘访问和自动化授权，而每次构建哈希都会变，所以每次升级都会被当成新 App，需要重新授权（系统设置里旧的那条仍显示为打开，但已经不生效；App 里的“授权…”按钮会先把它清掉）。想让授权在升级后保留，先创建一次自签名证书，`build-app.sh` 会自动使用；也可以用 `MACSTEWARD_SIGN_IDENTITY` 指定别的签名身份。发布的版本必须一直用同一张证书签名，记得备份。它不会去掉 Gatekeeper 的首次打开提示，那需要付费的 Developer ID。
+
+```bash
+./scripts/make-signing-identity.sh
+```
+
 不写 SMC、不用 root 的调试方式（socket 路径要短于 104 字节）：
 
 ```bash
