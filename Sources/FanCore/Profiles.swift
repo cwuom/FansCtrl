@@ -57,6 +57,11 @@ public enum ProfilePolicy: Equatable, Sendable {
     /// 满速
     case full
 
+    public var isCap: Bool {
+        if case .cap = self { return true }
+        return false
+    }
+
     public static func forProfile(_ p: FanProfile) -> ProfilePolicy {
         switch p {
         case .system, .smart:

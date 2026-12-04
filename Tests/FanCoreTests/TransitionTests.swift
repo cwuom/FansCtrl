@@ -138,4 +138,32 @@ import Testing
         #expect(d == .automatic(.system))
         #expect(t - cappedAt <= 60)
     }
+
+    /// 回归：图书馆档交还系统期间，系统突然要高转速，风扇在两次控制周期之间已被拉高。
+    /// 接管时必须直接压回封顶，而不是从高转速按降速斜率慢慢降（用户反馈“还是会忽然吵一下”）
+    @Test func systemSpikeUnderCapIsCutStraightToCeiling() throws {
+        var c = FanController()
+        let ceiling = (2317 + 0.12 * (6550 - 2317)).rounded()
+        var d = c.step(profile: .library, temp: 70, thermal: .nominal, fans: fans(actual: 2500, system: 2500), now: 0)
+        #expect(d == .automatic(.system))
+        d = c.step(profile: .library, temp: 70, thermal: .nominal, fans: fans(actual: 3600, system: 5000), now: 0.25)
+        #expect(d.state == .capped)
+        #expect(try #require(d.targets?[0]) == ceiling)
+    }
+
+    @Test func fastCheckOnlyFiresWhileCapProfileIsHandedBack() {
+        var c = FanController()
+        let loud = fans(actual: 2500, system: 4000)
+        #expect(c.systemExceedsCap(profile: .library, fans: loud))
+        #expect(!c.systemExceedsCap(profile: .library, fans: fans(actual: 2500, system: 2600)), "没超过封顶不接管")
+        #expect(!c.systemExceedsCap(profile: .balanced, fans: loud), "曲线档不走封顶逻辑")
+        #expect(!c.systemExceedsCap(profile: .library, fans: fans(actual: 2800, system: nil)), "手动模式下看不到系统意图")
+
+        _ = c.step(profile: .library, temp: 70, thermal: .nominal, fans: loud, now: 0)
+        #expect(!c.systemExceedsCap(profile: .library, fans: loud), "已在封顶中")
+
+        var hot = FanController()
+        #expect(hot.step(profile: .library, temp: 104, thermal: .nominal, fans: loud, now: 0) == .automatic(.released))
+        #expect(!hot.systemExceedsCap(profile: .library, fans: loud), "过热放开期间必须让系统全力散热")
+    }
 }

@@ -129,6 +129,8 @@ public struct FanController: Sendable {
     private var lastHandBackAt: Double?
     private var handBackBackoff: Double = 0
     private var handBackNotBefore: Double = -.infinity
+    /// 上一周期是封顶档交还系统、且风扇不比封顶吵
+    private var quietUnderSystem = false
 
     public init(tuning: ControllerTuning = .appleSilicon) { self.tuning = tuning }
 
@@ -160,6 +162,8 @@ public struct FanController: Sendable {
         let policy = ProfilePolicy.forProfile(profile)
         let dt = min(max(now - (lastTime ?? (now - 2)), 0.5), 10)
         lastTime = now
+        let wasQuietUnderSystem = quietUnderSystem
+        quietUnderSystem = false
 
         guard (policy != .system || suppress), !fans.isEmpty else {
             reset()
@@ -237,18 +241,17 @@ public struct FanController: Sendable {
                 })
             }
             if !capping {
-                let over = fans.contains { f in
-                    guard let want = f.systemTargetRPM else { return false }
-                    return want > ceilingRPM(f.spec, ceiling) + tuning.deadbandRPM
-                }
                 let probeFailed = lastHandBackAt.map { now - $0 <= tuning.capProbeWindow } ?? false
-                guard over else {
+                guard systemExceeds(ceiling, fans) else {
                     if let at = lastHandBackAt, now - at > tuning.capProbeWindow {
                         // 交还后系统保持安静：交还成功，下次不必退避
                         lastHandBackAt = nil
                         handBackBackoff = 0
                     }
                     disengage()
+                    quietUnderSystem = fans.allSatisfy { f in
+                        (f.actualRPM ?? 0) <= ceilingRPM(f.spec, ceiling) + tuning.deadbandRPM
+                    }
                     return .automatic(.system)
                 }
                 capping = true
@@ -263,7 +266,10 @@ public struct FanController: Sendable {
                     handBackBackoff = handBackBackoff == 0
                         ? tuning.capRetryInitial : min(handBackBackoff * 2, tuning.capRetryMax)
                     handBackNotBefore = now + handBackBackoff
-                    // 风扇刚被系统猛地拉高，此时温度已经很低：直接压回封顶值，不按降速斜率慢慢回落
+                }
+                if probeFailed || wasQuietUnderSystem {
+                    // 风扇刚刚还不比封顶吵，是系统这一下把它拉高的：直接压回封顶值，
+                    // 不按降速斜率从高转速慢慢回落（那几秒正是能听到的噪音）
                     last = capTargets
                 }
             }
@@ -287,6 +293,21 @@ public struct FanController: Sendable {
                 (f.spec.index, f.spec.minRPM + fraction * (f.spec.maxRPM - f.spec.minRPM))
             })
             return ControlDecision(state: .manual, targets: ramp(fans, desired: desired, dt: dt))
+        }
+    }
+
+    /// 封顶档交还系统期间，系统要的转速是否已超过封顶。只读判断，守护进程在两次控制周期之间
+    /// 用它高频检查：风扇加速很快，等满一个周期再接管，风扇已经冲上去好几千转了。
+    public func systemExceedsCap(profile: FanProfile, fans: [FanSample]) -> Bool {
+        guard case .cap(let ceiling) = ProfilePolicy.forProfile(profile), !capping, !releasedLatch,
+              !emergencyLatch else { return false }
+        return systemExceeds(ceiling, fans)
+    }
+
+    private func systemExceeds(_ ceiling: Double, _ fans: [FanSample]) -> Bool {
+        fans.contains { f in
+            guard let want = f.systemTargetRPM else { return false }
+            return want > ceilingRPM(f.spec, ceiling) + tuning.deadbandRPM
         }
     }
 

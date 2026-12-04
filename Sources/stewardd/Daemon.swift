@@ -20,6 +20,10 @@ final class Daemon: @unchecked Sendable {
     private let cpu = CPULoadSampler()
     private var timer: DispatchSourceTimer?
     private let interval: TimeInterval = 2
+    /// 封顶档交还系统期间的快速检查。实测交还后约 0.2 秒系统就给出目标转速，风扇每秒能加速上千转，
+    /// 等 2 秒的控制周期再接管，风扇早已冲到四五千转
+    private var fanWatch: DispatchSourceTimer?
+    private let fanWatchInterval: TimeInterval = 0.25
 
     private var paused = false
     private var unsupportedReason: String?
@@ -79,6 +83,7 @@ final class Daemon: @unchecked Sendable {
         queue.sync {
             timer?.cancel()
             timer = nil
+            setFanWatch(false)
             releaseToSystem(force: true)
         }
     }
@@ -88,6 +93,7 @@ final class Daemon: @unchecked Sendable {
             paused = true
             suppression.end(now: now)
             state = .paused
+            setFanWatch(false)
             releaseToSystem(force: true)
         }
     }
@@ -108,6 +114,7 @@ final class Daemon: @unchecked Sendable {
         guard config.profile != .system || suppression.isActive else {
             state = .system
             activeProfile = .system
+            setFanWatch(false)
             return
         }
         let t = DispatchSource.makeTimerSource(queue: queue)
@@ -148,14 +155,11 @@ final class Daemon: @unchecked Sendable {
         guard unsupportedReason == nil, hw.canControl else {
             transition(to: .unsupported)
             releaseToSystem()
+            setFanWatch(false)
             return
         }
 
-        let samples = hw.fans.map { spec in
-            let r = fanReadings.first { $0.index == spec.index }
-            // 只有自动模式下 SMC 目标转速才代表系统意图；dry-run 从不写入，风扇始终是系统控制
-            return FanSample(spec: spec, actualRPM: r?.actualRPM, systemTargetRPM: r?.manual == false ? r?.targetRPM : nil)
-        }
+        let samples = fanSamples(hw)
         let expired = suppression.expireIfNeeded(now: now)
         if expired { log.notice("suppression expired") }
         let decision = controller.step(profile: profile, temp: temps.control, thermal: thermal, fans: samples,
@@ -170,8 +174,36 @@ final class Daemon: @unchecked Sendable {
         wroteHardware = false
         apply(decision, hw: hw)
         if wroteHardware { fanReadings = hw.readFans() }
+        setFanWatch(decision.state == .system && ProfilePolicy.forProfile(profile).isCap && !suppression.isActive)
         // 系统默认档下压制结束后停掉定时器，回到零开销
         if !suppression.isActive && config.profile == .system && timer != nil { reschedule() }
+    }
+
+    private func fanSamples(_ hw: FanHardware) -> [FanSample] {
+        hw.fans.map { spec in
+            let r = fanReadings.first { $0.index == spec.index }
+            // 只有自动模式下 SMC 目标转速才代表系统意图；dry-run 从不写入，风扇始终是系统控制
+            return FanSample(spec: spec, actualRPM: r?.actualRPM, systemTargetRPM: r?.manual == false ? r?.targetRPM : nil)
+        }
+    }
+
+    private func setFanWatch(_ on: Bool) {
+        guard on != (fanWatch != nil) else { return }
+        fanWatch?.cancel()
+        fanWatch = nil
+        guard on else { return }
+        let t = DispatchSource.makeTimerSource(queue: queue)
+        t.schedule(deadline: .now() + fanWatchInterval, repeating: fanWatchInterval, leeway: .milliseconds(50))
+        t.setEventHandler { [weak self] in self?.checkFans() }
+        t.resume()
+        fanWatch = t
+    }
+
+    /// 只读风扇（几个 SMC key），系统要的转速超过封顶就立即跑一次完整控制周期接管
+    private func checkFans() {
+        guard !paused, let hw else { return }
+        fanReadings = hw.readFans()
+        if controller.systemExceedsCap(profile: activeProfile, fans: fanSamples(hw)) { tick() }
     }
 
     private func transition(to s: ControlState) {
