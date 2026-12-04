@@ -103,7 +103,8 @@ private func sample(actual: Double? = 0, system: Double? = 0) -> [FanSample] {
         _ = c.step(profile: .library, temp: 90, thermal: .nominal, fans: sample(actual: 5000, system: 5000), now: 0)
         // 降到交还阈值（Apple Silicon 60°C）以下才交还系统
         var d = c.step(profile: .library, temp: 50, thermal: .nominal, fans: sample(actual: 3000, system: nil), now: 2)
-        for i in 2..<20 where d.state == .capped {
+        // 温度需在阈值下停留一段时间（capHandBackDwell）才交还
+        for i in 2..<40 where d.state == .capped {
             d = c.step(profile: .library, temp: 50, thermal: .nominal, fans: sample(actual: 3000, system: nil), now: Double(i) * 2)
         }
         #expect(d == .automatic(.system))

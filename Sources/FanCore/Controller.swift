@@ -82,6 +82,14 @@ public struct ControllerTuning: Sendable {
     /// 封顶后温度降到此值以下才交还系统。系统自己的曲线有滞后，过早交还会被系统猛地拉高、
     /// 随即又被封顶，形成忽高忽低的噪音
     public var capHandBackBelow: Double
+    /// 温度需在交还阈值以下持续这么久才尝试交还，给系统自己的调速状态留出回落时间
+    public var capHandBackDwell: Double = 20
+    /// 交还后这段时间内系统又要求超过封顶，视为“系统仍处于高转速状态”，交还失败
+    public var capProbeWindow: Double = 10
+    /// 交还失败后的重试间隔，按次翻倍。系统长时间被封顶后自身调速会积累成高转速，
+    /// 交还的一瞬间会把风扇猛地拉高；反复尝试就是用户听到的忽高忽低
+    public var capRetryInitial: Double = 30
+    public var capRetryMax: Double = 300
     /// 升速是最容易被听到的变化，非紧急情况一律缓慢升速
     public var rampUpPerSecond: Double = 300
     /// 降速慢于升速：转速来回抖动比稳定的低速更容易被注意到
@@ -117,6 +125,10 @@ public struct FanController: Sendable {
     private var emergencyLatch = false
     private var last: [Int: Double] = [:]
     private var lastTime: Double?
+    private var coolSince: Double?
+    private var lastHandBackAt: Double?
+    private var handBackBackoff: Double = 0
+    private var handBackNotBefore: Double = -.infinity
 
     public init(tuning: ControllerTuning = .appleSilicon) { self.tuning = tuning }
 
@@ -131,12 +143,14 @@ public struct FanController: Sendable {
         releasedLatch = false
         capping = false
         capTargets = [:]
+        coolSince = nil
     }
 
     private mutating func disengage() {
         engaged = false
         capping = false
         capTargets = [:]
+        coolSince = nil
         last = [:]
     }
 
@@ -204,8 +218,15 @@ public struct FanController: Sendable {
                 return .automatic(.released)
             }
             if capping && s < tuning.capHandBackBelow {
-                disengage()
-                return .automatic(.system)
+                let since = coolSince ?? now
+                coolSince = since
+                if now - since >= tuning.capHandBackDwell && now >= handBackNotBefore {
+                    disengage()
+                    lastHandBackAt = now
+                    return .automatic(.system)
+                }
+            } else {
+                coolSince = nil
             }
             if !capping && engaged && !last.isEmpty {
                 // 已在手动控制（从均衡/性能/全速切过来）：直接从当前转速平滑压到封顶，
@@ -220,7 +241,13 @@ public struct FanController: Sendable {
                     guard let want = f.systemTargetRPM else { return false }
                     return want > ceilingRPM(f.spec, ceiling) + tuning.deadbandRPM
                 }
+                let probeFailed = lastHandBackAt.map { now - $0 <= tuning.capProbeWindow } ?? false
                 guard over else {
+                    if let at = lastHandBackAt, now - at > tuning.capProbeWindow {
+                        // 交还后系统保持安静：交还成功，下次不必退避
+                        lastHandBackAt = nil
+                        handBackBackoff = 0
+                    }
                     disengage()
                     return .automatic(.system)
                 }
@@ -231,6 +258,14 @@ public struct FanController: Sendable {
                     let c = ceilingRPM(f.spec, ceiling)
                     return (f.spec.index, min(c, max(f.systemTargetRPM ?? f.spec.minRPM, f.spec.minRPM)))
                 })
+                if probeFailed {
+                    lastHandBackAt = nil
+                    handBackBackoff = handBackBackoff == 0
+                        ? tuning.capRetryInitial : min(handBackBackoff * 2, tuning.capRetryMax)
+                    handBackNotBefore = now + handBackBackoff
+                    // 风扇刚被系统猛地拉高，此时温度已经很低：直接压回封顶值，不按降速斜率慢慢回落
+                    last = capTargets
+                }
             }
             let targets = ramp(fans, desired: capTargets, dt: dt)
             return ControlDecision(state: .capped, targets: targets)
